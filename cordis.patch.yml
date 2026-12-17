@@ -1,0 +1,31 @@
+# dsh-swarm-chef bundle patch: the host swarm service row.
+# Applied by the Loader when a profile lists this bundle.
+#
+# The `chef` row mounts the node half (src/index.ts apply) with its config.
+# The browser half is auto-discovered: this package declares
+# `dsh.client.platform: web` (package.json), so the client-modules node half
+# composes it into window.__DSH_BOOT__ and serves /plugins/<id>/client.js from
+# the package's ./client export (the built lib/client.js bundle).
+#
+# NOTE: `!!js dshHomePath(...)` must stay UNQUOTED — quoting it degrades the
+# expression to a literal string (known footgun from the dsh-chef project).
+
+- insert:
+    - id: chef
+      name: dsh-swarm-chef
+      config:
+        storageDir: !!js dshHomePath("storages/chef")
+        maxConcurrent: 2
+        maxTotalConcurrentAgents: 2
+        workspaceRunPolicy: block
+        requireArchitectReview: false
+        staleTimeoutSeconds: 14400
+        maxRetries: 1
+        reviewLoops: 1
+        # Delegation-depth cap for task agents. 1 = a task agent may not spawn
+        # subagents at all; 2 = it may spawn helpers, but those helpers may not
+        # delegate further. Anything above 1 re-opens a dispatcher blind spot:
+        # descendants are NOT counted by maxTotalConcurrentAgents, not tracked by
+        # the watchdog, and not shown on the board, while still consuming host
+        # heap. Raise this only with that trade-off in mind.
+        maxSubagentDepth: 1

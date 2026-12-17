@@ -1,0 +1,10 @@
+node_modules/
+lib/
+*.tsbuildinfo
+.DS_Store
+
+dsh-swarm-chef-*.tgz
+
+# Persistent DSH file-backend guard artifacts, not project source.
+.dsh-ops-update-*.lock
+.swarm-preview-*/

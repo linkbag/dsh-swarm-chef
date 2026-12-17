@@ -1,0 +1,1393 @@
+.dsh-chef-tab {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  overflow: hidden;
+}
+
+.dsh-chef-header {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 16px;
+  border-bottom: 1px solid rgba(125, 125, 125, 0.25);
+  flex: none;
+}
+
+.dsh-chef-header h2 { margin: 0; font-size: 17px; }
+
+.dsh-chef-pill {
+  font-size: 12px;
+  padding: 2px 10px;
+  border-radius: 999px;
+  background: rgba(46, 160, 67, 0.15);
+  color: rgb(46, 160, 67);
+}
+.dsh-chef-pill.warn { background: rgba(219, 88, 96, 0.15); color: rgb(219, 88, 96); }
+
+.dsh-chef-placeholder {
+  margin: 16px;
+  border: 1px dashed currentColor;
+  opacity: 0.75;
+  border-radius: 8px;
+  padding: 24px;
+}
+.dsh-chef-dim { opacity: 0.65; font-size: 12px; }
+
+.dsh-chef-body {
+  flex: 1;
+  display: grid;
+  grid-template-columns: 230px minmax(0, 1fr) auto;
+  min-height: 0;
+}
+
+/* ── run list ─────────────────────────────────────────── */
+.dsh-chef-runs {
+  border-right: 1px solid rgba(125, 125, 125, 0.25);
+  overflow-y: auto;
+  padding: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.dsh-chef-run {
+  position: relative;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  grid-template-areas: "dot title menu" "dot meta menu";
+  column-gap: 8px;
+  align-items: center;
+  text-align: left;
+  padding: 8px 10px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: transparent;
+  cursor: pointer;
+  color: inherit;
+  font: inherit;
+}
+.dsh-chef-run:hover { background: rgba(125, 125, 125, 0.1); }
+.dsh-chef-run.active { border-color: rgba(56, 139, 253, 0.6); background: rgba(56, 139, 253, 0.08); }
+.dsh-chef-run-dot { width: 9px; height: 9px; border-radius: 50%; grid-area: dot; }
+.dsh-chef-run-title { grid-area: title; font-size: 13px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dsh-chef-run-meta { grid-area: meta; font-size: 11px; opacity: 0.65; }
+
+/* ── A8 soft run management: ⋯ menu, inline rename, removed list ───────── */
+/* The ⋯ stays out of the way until the row is hovered, focused or selected. */
+.dsh-chef-run-menu-btn {
+  grid-area: menu;
+  background: transparent;
+  border: 0;
+  padding: 2px 4px;
+  border-radius: 6px;
+  color: inherit;
+  font: inherit;
+  line-height: 1;
+  cursor: pointer;
+  opacity: 0;
+  transition: opacity 0.1s;
+}
+.dsh-chef-run:hover .dsh-chef-run-menu-btn,
+.dsh-chef-run:focus-within .dsh-chef-run-menu-btn,
+.dsh-chef-run.active .dsh-chef-run-menu-btn { opacity: 0.7; }
+.dsh-chef-run-menu-btn:hover { opacity: 1; background: rgba(125, 125, 125, 0.18); }
+.dsh-chef-run-menu {
+  position: absolute;
+  top: 100%;
+  right: 6px;
+  z-index: 5;
+  min-width: 160px;
+  padding: 4px;
+  display: flex;
+  flex-direction: column;
+  border: 1px solid rgba(125, 125, 125, 0.35);
+  border-radius: 8px;
+  background: var(--dsh-chef-menu-bg, rgb(32, 33, 36));
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35);
+}
+.dsh-chef-run-menu-item {
+  text-align: left;
+  padding: 6px 8px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+.dsh-chef-run-menu-item:hover { background: rgba(125, 125, 125, 0.18); }
+.dsh-chef-run-menu-item.danger { color: var(--dsh-chef-warn, rgb(219, 88, 96)); }
+/* Remove vs Delete permanently: the permanent item reads heavier even before it is
+   armed, and its armed step fills with the warning colour. */
+.dsh-chef-run-menu-item.strong { font-weight: 600; }
+.dsh-chef-run-menu-item.strong.confirm {
+  background: var(--dsh-chef-warn, rgb(219, 88, 96));
+  color: #fff;
+}
+.dsh-chef-run-menu-item.strong.confirm:hover { background: var(--dsh-chef-warn, rgb(219, 88, 96)); }
+.dsh-chef-run-menu-hint { margin: 4px 6px 2px; font-size: 10px; line-height: 1.35; opacity: 0.6; }
+
+/* B1: the running host predates this bundle, so run curation is inert — visibly so,
+   with the reason in the tooltip, instead of clicking into a rejection. */
+.dsh-chef-run-notice {
+  margin: 0 0 8px;
+  padding: 6px 8px;
+  border-radius: 6px;
+  font-size: 11px;
+  line-height: 1.35;
+  color: var(--dsh-chef-warn, rgb(219, 88, 96));
+  background: rgba(219, 88, 96, 0.1);
+  border: 1px solid rgba(219, 88, 96, 0.35);
+}
+.dsh-chef-run-menu-btn:disabled,
+.dsh-chef-run:hover .dsh-chef-run-menu-btn:disabled,
+.dsh-chef-run:focus-within .dsh-chef-run-menu-btn:disabled,
+.dsh-chef-run.active .dsh-chef-run-menu-btn:disabled { opacity: 0.25; cursor: not-allowed; }
+.dsh-chef-run-menu-item:disabled,
+.dsh-chef-run-restore:disabled,
+.dsh-chef-run-purge:disabled { opacity: 0.45; cursor: not-allowed; }
+.dsh-chef-run-rename {
+  grid-area: title;
+  width: 100%;
+  padding: 2px 4px;
+  border: 1px solid rgba(56, 139, 253, 0.6);
+  border-radius: 4px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+}
+.dsh-chef-run.removed { opacity: 0.55; cursor: default; }
+/* Two actions share the menu column in a removed row: wrap them side by side. */
+.dsh-chef-run-removed-actions { grid-area: menu; display: flex; gap: 4px; align-items: center; }
+.dsh-chef-run-removed-actions .dsh-chef-btn { grid-area: auto; font-size: 11px; padding: 2px 6px; }
+/* Delete permanently from the removed list: warning colour, filled once armed.
+   The extra class keeps it ahead of the later `.dsh-chef-btn.ghost` rules. */
+.dsh-chef-run .dsh-chef-run-purge { color: var(--dsh-chef-warn, rgb(219, 88, 96)); }
+.dsh-chef-run .dsh-chef-run-purge.confirm {
+  background: var(--dsh-chef-warn, rgb(219, 88, 96));
+  border-color: transparent;
+  color: #fff;
+}
+.dsh-chef-removed-head { display: flex; justify-content: flex-end; padding: 0 4px 2px; }
+.dsh-chef-removed-toggle {
+  border: 0;
+  background: transparent;
+  color: inherit;
+  opacity: 0.6;
+  font: inherit;
+  font-size: 11px;
+  cursor: pointer;
+}
+.dsh-chef-removed-toggle:hover { opacity: 1; text-decoration: underline; }
+
+/* ── main run view ────────────────────────────────────── */
+.dsh-chef-main { display: flex; flex-direction: column; min-width: 0; overflow: hidden; }
+/* Flow arm only. 0.6.28 wrapped the canvas in .dsh-chef-main so the drawer had a
+   sibling column, but the real cause was the grid columns below: nothing gave the column a definite
+   width, so FlowChart's fit-to-pane (ResizeObserver) measured a sliver and clamped to
+   its 0.3 floor — tiny overlapping nodes at the far left. The board's .dsh-chef-main
+   is load-bearing as-is (it works), so the fix is additive here, not there. */
+.dsh-chef-body.dsh-chef-flow-body { grid-template-columns: 1fr auto; }
+.dsh-chef-flow-main { min-width: 0; min-height: 0; }
+.dsh-chef-run-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 16px;
+  padding: 12px 16px;
+  border-bottom: 1px solid rgba(125, 125, 125, 0.25);
+}
+.dsh-chef-run-header h3 { margin: 0 0 4px; font-size: 15px; }
+.dsh-chef-run-header p { margin: 0; }
+.dsh-chef-run-actions { display: flex; gap: 8px; flex: none; }
+
+.dsh-chef-btn {
+  font: inherit;
+  font-size: 13px;
+  padding: 6px 14px;
+  border-radius: 8px;
+  border: 1px solid rgba(125, 125, 125, 0.4);
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+}
+.dsh-chef-btn:hover:not(:disabled) { background: rgba(125, 125, 125, 0.15); }
+.dsh-chef-btn:disabled { opacity: 0.5; cursor: default; }
+.dsh-chef-btn.primary { border-color: rgba(46, 160, 67, 0.6); color: rgb(46, 160, 67); }
+.dsh-chef-btn.primary:hover:not(:disabled) { background: rgba(46, 160, 67, 0.12); }
+.dsh-chef-btn.danger { border-color: rgba(219, 88, 96, 0.6); color: rgb(219, 88, 96); }
+.dsh-chef-btn.danger:hover:not(:disabled) { background: rgba(219, 88, 96, 0.12); }
+.dsh-chef-btn.ghost { border: none; padding: 4px 8px; }
+.dsh-chef-action-error { color: rgb(219, 88, 96); font-size: 12px; margin: 8px 16px 0; }
+
+/* ── task columns ─────────────────────────────────────── */
+.dsh-chef-columns {
+  flex: 1;
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 10px;
+  padding: 12px 16px;
+  overflow: hidden;
+}
+.dsh-chef-column {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+  overflow-y: auto;
+  background: rgba(125, 125, 125, 0.06);
+  border-radius: 10px;
+  padding: 10px;
+}
+.dsh-chef-column h4 {
+  margin: 0 0 2px;
+  font-size: 12px;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  opacity: 0.7;
+  display: flex;
+  justify-content: space-between;
+}
+.dsh-chef-count { opacity: 0.7; }
+.dsh-chef-empty { text-align: center; opacity: 0.4; margin: 8px 0; }
+
+.dsh-chef-task {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  text-align: left;
+  padding: 9px 10px;
+  border-radius: 8px;
+  border: 1px solid rgba(125, 125, 125, 0.25);
+  /* Opaque but theme-derived (see .dsh-chef-flow-node): a translucent fill lets
+     whatever sits behind the card show through. */
+      background: rgba(128, 128, 128, 0.07);
+      background: color-mix(in srgb, canvas 94%, rgb(128 128 128));
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+.dsh-chef-task:hover { border-color: rgba(56, 139, 253, 0.55); }
+.dsh-chef-task-status { width: 8px; height: 8px; border-radius: 50%; margin-bottom: 2px; }
+.dsh-chef-task-subject { font-size: 13px; font-weight: 600; line-height: 1.3; }
+.dsh-chef-task-meta { display: flex; gap: 6px; align-items: center; font-size: 11px; opacity: 0.8; flex-wrap: wrap; }
+.dsh-chef-task-meta kbd, .dsh-chef-drawer kbd {
+  font-size: 10px;
+  padding: 1px 6px;
+  border-radius: 4px;
+  border: 1px solid rgba(125, 125, 125, 0.4);
+}
+.dsh-chef-task-meta code, .dsh-chef-drawer code { font-size: 10px; opacity: 0.85; }
+.dsh-chef-task-note { font-size: 11px; opacity: 0.6; line-height: 1.35; }
+
+/* ── task drawer ──────────────────────────────────────── */
+.dsh-chef-drawer {
+  position: relative;
+  width: var(--report-width);
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  border-left: 1px solid var(--chef-line);
+  color: var(--chef-ink);
+  background: var(--chef-paper);
+  overflow-wrap: anywhere;
+  container: chef-report / size;
+}
+.dsh-chef-drawer dl { margin: 0; display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 4px 10px; font-size: 12px; }
+.dsh-chef-drawer dt { opacity: 0.6; }
+.dsh-chef-drawer dd { margin: 0; overflow-wrap: anywhere; }
+.dsh-chef-brief { margin: 0; font-size: 12.5px; line-height: 1.45; white-space: pre-wrap; }
+
+/* ── segmented control ────────────────────────────────── */
+.dsh-chef-segments { display: flex; gap: 2px; margin-left: 12px; }
+.dsh-chef-segment {
+  font: inherit; font-size: 12px; padding: 4px 12px;
+  border: 1px solid rgba(125, 125, 125, 0.35); border-radius: 999px;
+  background: transparent; color: inherit; cursor: pointer;
+}
+.dsh-chef-segment.active { border-color: rgba(56, 139, 253, 0.7); color: rgb(56, 139, 253); }
+
+/* ── roster / duty table editor ───────────────────────── */
+.dsh-chef-roster { flex: 1; overflow-y: auto; padding: 14px 16px; display: flex; flex-direction: column; gap: 12px; }
+.dsh-chef-edit-fields { border: 0; min-width: 0; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 12px; }
+.dsh-chef-roster-bar { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
+.dsh-chef-lock { font-size: 12px; display: flex; align-items: center; gap: 4px; opacity: 0.85; }
+.dsh-chef-role-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 12px; }
+.dsh-chef-role-card {
+  border: 1px solid rgba(125, 125, 125, 0.3);
+  border-radius: 10px;
+  padding: 12px;
+  display: flex; flex-direction: column; gap: 10px;
+  /* Opaque but theme-derived (see .dsh-chef-flow-node): a translucent fill lets
+     whatever sits behind the card show through. */
+      background: rgba(128, 128, 128, 0.07);
+      background: color-mix(in srgb, canvas 94%, rgb(128 128 128));
+}
+.dsh-chef-role-card header { display: flex; justify-content: space-between; align-items: center; }
+.dsh-chef-role-card h4 { margin: 0; font-size: 13px; }
+.dsh-chef-field { display: flex; flex-direction: column; gap: 4px; font-size: 12px; }
+.dsh-chef-field > span { opacity: 0.6; text-transform: uppercase; font-size: 10px; letter-spacing: 0.06em; }
+.dsh-chef-field-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.dsh-chef-input {
+  font: inherit; font-size: 12.5px; padding: 5px 8px;
+  border: 1px solid rgba(125, 125, 125, 0.4); border-radius: 6px;
+  background: transparent; color: inherit; width: 100%; box-sizing: border-box;
+}
+.dsh-chef-input:focus { outline: 1px solid rgba(56, 139, 253, 0.6); }
+/* Native dropdown popups use their own UA background while options inherit the
+   page's text colour, which rendered white-on-white in light shells. Give the
+   list BOTH its own background and its own text colour, both derived from the
+   page background so the list stays readable in either theme. */
+.dsh-chef-input option,
+.dsh-chef-input optgroup {
+  background: #fff;
+  background: color-mix(in srgb, canvas 92%, rgb(128 128 128));
+  color: #000;
+  color: canvastext;
+}
+.dsh-chef-fallbacks { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 4px; }
+.dsh-chef-fallbacks li { display: flex; justify-content: space-between; align-items: center; gap: 6px; }
+.dsh-chef-fallback-actions { display: flex; gap: 2px; }
+.dsh-chef-attachment summary { cursor: pointer; overflow-wrap: anywhere; }
+.dsh-chef-attachment pre {
+  white-space: pre-wrap; overflow-wrap: anywhere; max-height: 12em;
+  overflow: auto; margin: 4px 0; padding: 6px; background: rgba(125, 125, 125, 0.08);
+}
+.dsh-chef-attachment .dsh-chef-action-error { margin: 0; }
+.dsh-chef-persona { font-size: 12px; }
+.dsh-chef-persona summary { cursor: pointer; opacity: 0.7; }
+.dsh-chef-persona div, .dsh-chef-persona > input, .dsh-chef-persona > textarea { margin-top: 6px; }
+.dsh-chef-add-role { display: flex; gap: 8px; max-width: 420px; }
+
+/* ── run report ───────────────────────────────────────── */
+.dsh-chef-report {
+  margin: 10px 16px 0;
+  border: 1px solid rgba(46, 160, 67, 0.4);
+  border-radius: 8px;
+  padding: 8px 12px;
+  font-size: 12.5px;
+}
+.dsh-chef-report summary { cursor: pointer; color: rgb(46, 160, 67); }
+.dsh-chef-report ul { margin: 8px 0 2px; padding-left: 18px; display: flex; flex-direction: column; gap: 4px; }
+.dsh-chef-report li { line-height: 1.4; }
+.dsh-chef-report em { opacity: 0.7; font-style: normal; }
+.dsh-chef-report strong { color: rgb(219, 88, 96); }
+
+/* ── chat toolview card (chef_dispatch) ───────────────── */
+.dsh-chef-tvc {
+  margin: 2px 0;
+  border: 1px solid rgba(125, 125, 125, 0.25);
+  border-radius: 8px;
+  padding: 8px 10px;
+  font-size: 12.5px;
+  max-width: 560px;
+}
+.dsh-chef-tvc-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.dsh-chef-tvc-title { font-weight: 600; }
+.dsh-chef-tvc-meta { opacity: 0.6; font-size: 11px; margin-top: 4px; }
+.dsh-chef-tvc-runid { font-family: monospace; font-size: 11.5px; color: rgb(46, 160, 67); opacity: 1; }
+.dsh-chef-tvc-error { color: rgb(219, 88, 96); font-size: 12px; margin-top: 4px; white-space: pre-wrap; }
+.dsh-chef-tvc-tasks { margin: 6px 0 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 2px; }
+.dsh-chef-tvc-task { display: flex; gap: 6px; align-items: baseline; min-width: 0; }
+.dsh-chef-tvc-id { opacity: 0.6; font-family: monospace; font-size: 11.5px; flex: none; }
+.dsh-chef-tvc-dot { width: 8px; height: 8px; border-radius: 50%; flex: none; align-self: center; }
+.dsh-chef-tvc-dot.live { animation: dsh-chef-pulse 1.6s ease-in-out infinite; }
+.dsh-chef-tvc-actions { display: flex; gap: 8px; margin-top: 8px; }
+@keyframes dsh-chef-pulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.35; }
+}
+
+/* ── flow view (task DAG) ──────────────────────────────── */
+.dsh-chef-flow { flex: 1; display: flex; flex-direction: column; min-width: 0; min-height: 0; overflow: hidden; padding: 12px 16px; gap: 10px; }
+.dsh-chef-flow-toolbar { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; flex: none; }
+.dsh-chef-flow-legend { display: flex; gap: 14px; flex-wrap: wrap; font-size: 11.5px; opacity: 0.8; align-items: center; }
+.dsh-chef-flow-legend > span { display: inline-flex; align-items: center; gap: 5px; }
+.dsh-chef-flow-zoom { display: inline-flex; align-items: center; gap: 4px; }
+.dsh-chef-flow-zoom-level { min-width: 52px; font-variant-numeric: tabular-nums; }
+.dsh-chef-flow-viewport { flex: 1; min-width: 0; min-height: 0; overflow: auto; }
+/* Left-align the SCALED footprint, not the original canvas box. Otherwise scale<1
+   leaves phantom horizontal overflow. Keep the chart vertically centered. */
+.dsh-chef-flow-fit { display: flex; justify-content: flex-start; align-items: center; min-width: 100%; min-height: 100%; }
+.dsh-chef-flow-scaled { position: relative; flex: none; overflow: hidden; }
+.dsh-chef-flow-canvas { position: absolute; left: 0; top: 0; }
+.dsh-chef-flow-node {
+  position: absolute;
+  /* Edges live in an absolutely-positioned sibling layer at z-index 0, so a node
+     with auto z-index lost to it and the arrows painted OVER the boxes. Nodes sit
+     at 1; wave pills at 3 so a pill is never hidden by an overlapping card. */
+  z-index: 1;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 2px;
+  border: 1px solid rgba(125, 125, 125, 0.45);
+  border-radius: 10px;
+  /* OPAQUE, but still derived from the page background — a translucent fill cannot
+     hide an arrow travelling behind it. color-mix blends a neutral 6% grey into the
+     page background, so the result is fully opaque AND adapts to light/dark/system
+     automatically: light theme -> near-white, dark theme -> near-black. The rgba
+     fallback keeps older engines rendering something reasonable (translucent, so
+     those browsers still see through it — acceptable degradation). */
+  background: rgba(128, 128, 128, 0.06);
+  background: color-mix(in srgb, canvas 94%, rgb(128 128 128));
+  padding: 6px 10px;
+  font-size: 12px;
+  overflow: hidden;
+}
+.dsh-chef-flow-node.scheduler {
+  border-style: dashed;
+  border-color: rgba(125, 125, 125, 0.6);
+  align-items: center;
+}
+.dsh-chef-flow-node.report { border-color: rgba(46, 160, 67, 0.5); align-items: center; }
+.dsh-chef-flow-node-title { display: flex; align-items: center; gap: 5px; font-weight: 600; min-width: 0; overflow: hidden; }
+.dsh-chef-flow-node-title code { font-size: 11px; opacity: 0.75; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dsh-chef-flow-role { font-size: 10px; padding: 1px 6px; border-radius: 999px; border: 1px solid rgba(125, 125, 125, 0.4); opacity: 0.8; margin-left: auto; flex: none; }
+.dsh-chef-flow-dot { width: 8px; height: 8px; border-radius: 50%; flex: none; }
+.dsh-chef-flow-node-sub { font-size: 10.5px; opacity: 0.7; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dsh-chef-flow-node-writes { font-size: 10px; opacity: 0.55; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dsh-chef-flow-wave {
+  position: absolute;
+  /* Above the nodes (1) so a pill is never hidden by a card that overlaps it. */
+  z-index: 3;
+  font-size: 10px; letter-spacing: 0.06em; text-transform: uppercase;
+  opacity: 1; white-space: nowrap;
+  padding: 2px 10px;
+  border-radius: 999px;
+  border: 1px solid rgba(125, 125, 125, 0.3);
+  /* Opaque, theme-derived — same reasoning as the node fill. */
+  background: rgba(128, 128, 128, 0.06);
+  background: color-mix(in srgb, canvas 94%, rgb(128 128 128));
+}
+.dsh-chef-flow-edges { position: absolute; left: 0; top: 0; pointer-events: none; z-index: 0; }
+.dsh-chef-flow-edge { fill: none; stroke: rgba(125, 125, 125, 0.5); stroke-width: 1.5; }
+.dsh-chef-flow-edge.done { stroke: rgba(46, 160, 67, 0.6); }
+
+/* ── B1 settings section + B4 global badge ─────────────── */
+.dsh-chef-settings { padding: 4px 0; }
+.dsh-chef-settings h3 { margin: 0 0 6px; }
+.dsh-chef-badge {
+  position: fixed;
+  right: 12px;
+  bottom: 12px;
+  z-index: 9999;
+  font: 11px/1.4 system-ui, sans-serif;
+  padding: 3px 9px;
+  border-radius: 999px;
+  border: 1px solid rgba(125, 125, 125, 0.35);
+  /* Floating surface: opaque and theme-derived, and the text inherits the page
+     theme rather than being pinned to a near-white that vanishes on light. */
+  background: rgba(128, 128, 128, 0.08);
+  background: color-mix(in srgb, canvas 94%, rgb(128 128 128));
+  color: inherit;
+  pointer-events: none;
+  max-width: min(360px, calc(100vw - 24px));
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.dsh-chef-badge.alert { border-color: rgb(219, 88, 96); color: rgb(219, 88, 96); }
+.dsh-chef-hbtn-wrap { position: relative; display: inline-flex; }
+.dsh-chef-hbtn {
+  font: inherit; font-size: 14px; line-height: 1;
+  padding: 4px 7px; border-radius: 8px;
+  border: 1px solid rgba(125, 125, 125, 0.35);
+  background: transparent; color: inherit; cursor: pointer;
+}
+.dsh-chef-hbtn:hover { background: rgba(125, 125, 125, 0.15); }
+.dsh-chef-hpop {
+  position: absolute; right: 0; top: calc(100% + 6px);
+  z-index: 9999; width: 320px;
+  /* A floating popover must be opaque or the content behind it shows through. */
+  background: rgba(128, 128, 128, 0.08);
+  background: color-mix(in srgb, canvas 94%, rgb(128 128 128));
+  color: inherit;
+  border: 1px solid rgba(125, 125, 125, 0.35); border-radius: 10px;
+  padding: 10px 12px; font-size: 12.5px;
+  display: flex; flex-direction: column; gap: 4px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+}
+.dsh-chef-hpop-row { display: flex; align-items: center; gap: 6px; min-width: 0; }
+
+/* ── runtime settings ──────────────────────────────────── */
+/* Same 16px inline padding as .dsh-chef-roster so the tuning controls line up with
+   the left border of the role cards instead of hugging the panel edge. */
+.dsh-chef-runtime { padding: 12px 16px 4px; border-top: 1px solid rgba(125, 125, 125, 0.2); margin-top: 16px; }
+.dsh-chef-runtime h4 { margin: 0 0 4px; }
+.dsh-chef-runtime .dsh-chef-btn { margin-top: 8px; }
+
+.dsh-chef-task-note.stale { opacity: 0.35; }
+.dsh-chef-run-banner {
+  margin: 8px 16px 0;
+  border: 1px solid rgba(227, 148, 36, 0.5);
+  border-radius: 8px;
+  padding: 6px 10px;
+  font-size: 12.5px;
+  color: rgb(227, 148, 36);
+}
+
+/* Flow nodes: task boxes are clickable — they open the same detail sidebar the
+   Board cards do. The affordance is scoped to .clickable so the scheduler, report
+   and wave nodes keep their inert look. A node's border colour is set inline from
+   its status, so hover/selected use a ring rather than touching the border. */
+.dsh-chef-flow-node.clickable {
+  cursor: pointer;
+  transition: box-shadow 120ms ease, filter 120ms ease;
+}
+.dsh-chef-flow-node.clickable:hover {
+  filter: brightness(1.12);
+  box-shadow: 0 0 0 1px rgba(125, 125, 125, 0.45);
+}
+.dsh-chef-flow-node.clickable:focus-visible {
+  outline: 2px solid rgb(56, 139, 253);
+  outline-offset: 1px;
+}
+.dsh-chef-flow-node.clickable.active {
+  box-shadow: 0 0 0 2px rgb(56, 139, 253);
+}
+
+/* Chef uses the width of the conversation pane, which can be much narrower
+   than the browser window in a split DSH workspace. */
+.dsh-chef-tab {
+  container: chef-tab / inline-size;
+  min-width: 0;
+  min-height: 0;
+}
+.dsh-chef-tab, .dsh-chef-settings .dsh-chef-guide {
+  --chef-ink: #142f36;
+  --chef-muted: #4e676b;
+  --chef-line: #d2dfdc;
+  --chef-edge: #a5bdb9;
+  --chef-page: #f8f9f6;
+  --chef-paper: #fff;
+  --chef-subtle: #f2f6f5;
+  --chef-mint: #e2f4ee;
+  --chef-accent: #006b60;
+  --chef-solid: #006e62;
+  --chef-amber: #934019;
+  --chef-apricot: #fff1e6;
+  --chef-blue: #175a92;
+  --chef-sky: #e7f2fd;
+  --dsh-chef-menu-bg: var(--chef-paper);
+  --dsh-chef-ok: var(--chef-accent);
+  --dsh-chef-info: var(--chef-blue);
+  --dsh-chef-warn: var(--chef-amber);
+}
+@media (prefers-color-scheme: dark) {
+  .dsh-chef-tab, .dsh-chef-settings .dsh-chef-guide { color-scheme: dark; }
+}
+:is(.dark, [data-theme="dark"], [data-color-scheme="dark"]) :is(.dsh-chef-tab, .dsh-chef-settings .dsh-chef-guide) { color-scheme: dark; }
+:is(.light, [data-theme="light"], [data-color-scheme="light"]) :is(.dsh-chef-tab, .dsh-chef-settings .dsh-chef-guide) { color-scheme: light; }
+@supports (color: light-dark(black, white)) {
+  .dsh-chef-tab, .dsh-chef-settings .dsh-chef-guide {
+    --chef-ink: light-dark(#142f36, #e4efec);
+    --chef-muted: light-dark(#4e676b, #acbfbd);
+    --chef-line: light-dark(#d2dfdc, #374e50);
+    --chef-edge: light-dark(#a5bdb9, #5a7476);
+    --chef-page: light-dark(#f8f9f6, #121c20);
+    --chef-paper: light-dark(#fff, #19272c);
+    --chef-subtle: light-dark(#f2f6f5, #213237);
+    --chef-mint: light-dark(#e2f4ee, #183f39);
+    --chef-accent: light-dark(#006b60, #86e0cc);
+    --chef-solid: light-dark(#006e62, #08796d);
+    --chef-amber: light-dark(#934019, #ffbd89);
+    --chef-apricot: light-dark(#fff1e6, #3d2e23);
+    --chef-blue: light-dark(#175a92, #9dcbfa);
+    --chef-sky: light-dark(#e7f2fd, #1a354d);
+  }
+}
+.dsh-chef-tab :is(button, textarea, select, input, summary, [tabindex]):focus-visible {
+  outline: 2px solid var(--chef-accent);
+  outline-offset: 2px;
+}
+.dsh-chef-header {
+  box-sizing: border-box;
+  flex-wrap: wrap;
+  gap: 6px 16px;
+  padding: 0 16px;
+  min-height: 50px;
+  color: #fcfffc;
+  background: #142f36;
+  border-bottom: 0;
+}
+.dsh-chef-header h2 { display: flex; align-items: center; gap: 7px; color: #fcfffc; font-weight: 650; font-size: 16px; letter-spacing: -.02em; }
+.dsh-chef-header svg { color: #86e0cc; }
+.dsh-chef-header .dsh-chef-segments { margin: 0 auto 0 0; gap: 2px; align-self: stretch; }
+.dsh-chef-header .dsh-chef-segment {
+  position: relative;
+  padding: 0 10px;
+  min-height: 40px;
+  border: none;
+  border-radius: 0;
+  color: #bcd0cf;
+  font-size: 13px;
+  font-weight: 550;
+}
+.dsh-chef-header .dsh-chef-segment:hover, .dsh-chef-header .dsh-chef-segment.active { color: #fff; }
+.dsh-chef-header .dsh-chef-segment.active::after { content: ''; position: absolute; inset: auto 8px 0; height: 3px; background: #86e0cc; border-radius: 3px; }
+.dsh-chef-header :is(button, select):focus-visible { outline-color: #86e0cc; outline-offset: -3px; }
+.dsh-chef-header .dsh-chef-scope {
+  color-scheme: dark;
+  color: #e4efec;
+  border: 0;
+  border-radius: 5px;
+  background-color: #203e45;
+  padding: 7px;
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+  max-width: 160px;
+}
+.dsh-chef-header .dsh-chef-pill { background: transparent; color: #d7ebea; display: flex; align-items: center; gap: 6px; padding: 0; font-size: 12px; }
+.dsh-chef-header .dsh-chef-pill::before { content: ''; flex: none; width: 7px; height: 7px; border-radius: 100%; background: #86e0cc; }
+.dsh-chef-header .dsh-chef-pill.warn::before { background: #ffc785; }
+.dsh-chef-overview-body:not([hidden]) {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  color: var(--chef-ink);
+  background: var(--chef-page);
+}
+.dsh-chef-overview {
+  container: chef-main / inline-size;
+  min-width: 0;
+  overflow: auto;
+  overscroll-behavior: auto;
+  font-size: 14px;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+.dsh-chef-overview *, .dsh-chef-drawer { box-sizing: border-box; }
+.dsh-chef-overview :is(button, textarea, select) { font-family: inherit; letter-spacing: normal; }
+.dsh-chef-overview :is(button, select, summary) { cursor: pointer; }
+.dsh-chef-overview :disabled { cursor: default; }
+.dsh-chef-overview summary::marker { color: var(--chef-accent); }
+.dsh-chef-overview h3 { margin: 0; font-size: 19px; font-weight: 650; letter-spacing: -.02em; line-height: 1.3; color: inherit; white-space: pre-line; }
+.dsh-chef-overview p { margin: 0; color: var(--chef-muted); }
+.dsh-chef-overview small, .dsh-chef-frozen > summary { display: block; color: var(--chef-muted); font-size: 12px; line-height: 1.5; }
+.dsh-chef-overview :is(small, p):empty { display: none; }
+.dsh-chef-stack { display: flex; flex-direction: column; gap: 14px; max-width: 940px; margin: 0 auto; padding: 14px clamp(12px, 4cqw, 38px) 32px; }
+.dsh-chef-line, .dsh-chef-buttons { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.dsh-chef-line { justify-content: space-between; }
+.dsh-chef-context { font-size: 12px; color: var(--chef-muted); }
+.dsh-chef-context > span { flex: 1; min-width: 90px; }
+.dsh-chef-context strong { color: var(--chef-ink); font-weight: 600; }
+.dsh-chef-paper {
+  background: var(--chef-paper);
+  border: 1px solid var(--chef-line);
+  border-radius: 13px;
+  padding: clamp(16px, 3cqw, 26px);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.dsh-chef-paper > h3 + p { margin-top: -6px; }
+.dsh-chef-compose h3 { font-size: clamp(20px, 3cqw, 24px); }
+.dsh-chef-overview :is(select, textarea) {
+  color: var(--chef-ink);
+  background: var(--chef-paper);
+  border: 1px solid var(--chef-edge);
+  font: inherit;
+  padding: 7px 9px;
+  border-radius: 7px;
+  width: 100%;
+  min-width: 0;
+  min-height: 36px;
+  text-overflow: ellipsis;
+}
+.dsh-chef-overview select { font-size: 13px; }
+.dsh-chef-overview textarea { resize: vertical; min-height: 92px; padding: 12px; margin-top: 3px; line-height: 1.5; }
+.dsh-chef-overview textarea::placeholder { color: var(--chef-muted); opacity: 1; }
+.dsh-chef-overview .dsh-chef-btn, .dsh-chef-drawer .dsh-chef-btn {
+  border-color: var(--chef-line);
+  min-height: 36px;
+  font-weight: 600;
+  color: var(--chef-accent);
+  background: var(--chef-paper);
+  border-radius: 7px;
+}
+.dsh-chef-overview .dsh-chef-btn.ghost { background: transparent; font-size: 12px; }
+.dsh-chef-compose .dsh-chef-btn.ghost { padding: 5px 9px; background: var(--chef-subtle); }
+.dsh-chef-overview .dsh-chef-btn:not(:disabled):hover, .dsh-chef-drawer .dsh-chef-btn:not(:disabled):hover { background: var(--chef-mint); }
+.dsh-chef-tab .dsh-chef-btn.primary { color: white; background: var(--chef-solid); border-color: transparent; }
+.dsh-chef-tab .dsh-chef-btn.primary:not(:disabled):hover { background: #005b51; }
+.dsh-chef-tab .dsh-chef-btn.danger { color: var(--chef-amber); background: var(--chef-apricot); }
+.dsh-chef-tab .dsh-chef-btn.danger:hover:not(:disabled) { color: #fff; background: #934019; }
+.dsh-chef-overview .dsh-chef-btn.primary { padding: 9px 20px; min-width: 124px; }
+.dsh-chef-overview .dsh-chef-btn:disabled { opacity: .58; }
+.dsh-chef-tag { color: var(--chef-accent); background: var(--chef-mint); border-radius: 20px; padding: 3px 10px; font-size: 12px; font-weight: 600; }
+.dsh-chef-eyebrow { color: var(--chef-muted); font-size: 11px; text-transform: uppercase; font-weight: 700; letter-spacing: .055em; }
+.dsh-chef-overview fieldset { margin: 0; padding: 0; min-inline-size: 0; border: 0; }
+.dsh-chef-field { display: grid; gap: 4px; }
+.dsh-chef-edit { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; gap: 8px; }
+.dsh-chef-edit label { display: grid; gap: 4px; font-weight: 600; font-size: 12px; min-width: 0; }
+.dsh-chef-edit label select { font-weight: 450; }
+.dsh-chef-modes { display: flex; align-items: center; gap: 1px; background: var(--chef-subtle); border-radius: 7px; padding: 3px; }
+.dsh-chef-modes :is(button, span) { font: inherit; font-size: 12px; border-radius: 5px; padding: 5px 10px; min-height: 30px; border: 0; color: var(--chef-muted); background: transparent; }
+.dsh-chef-modes button[aria-pressed="true"], .dsh-chef-modes button:not(:disabled):hover { color: var(--chef-accent); background: var(--chef-paper); box-shadow: 0 1px 3px #102f3624; }
+.dsh-chef-modes span, .dsh-chef-field[data-mode="locked"] select { color: var(--chef-amber); background: var(--chef-apricot); opacity: 1; }
+.dsh-chef-step-heading { padding: 20px 0 9px; }
+.dsh-chef-step { border-block-start: 1px solid var(--chef-line); }
+.dsh-chef-step:last-child { border-block-end: 1px solid var(--chef-line); }
+.dsh-chef-step > summary, .dsh-chef-task-row {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto auto;
+  gap: 10px;
+  align-items: center;
+  list-style: none;
+  text-align: left;
+  padding: 12px 7px;
+  font: inherit;
+  color: inherit;
+  width: 100%;
+  background: transparent;
+  border: none;
+}
+.dsh-chef-step > summary::-webkit-details-marker { display: none; }
+.dsh-chef-step > summary::after, .dsh-chef-task-row::after {
+  content: '';
+  width: 6px;
+  height: 6px;
+  border-block-start: 1.5px solid var(--chef-muted);
+  border-inline-end: 1.5px solid var(--chef-muted);
+  transform: rotate(45deg);
+  margin-right: 5px;
+}
+.dsh-chef-step[open] > summary::after { transform: rotate(135deg); }
+.dsh-chef-step > summary:hover, .dsh-chef-task-row:hover { background: var(--chef-subtle); }
+.dsh-chef-step[open] > summary, .dsh-chef-task-row[aria-expanded="true"] { background: var(--chef-mint); }
+.dsh-chef-number { font: 600 12px/1.2 ui-monospace, monospace; color: var(--chef-muted); font-variant-numeric: tabular-nums; }
+.dsh-chef-step-mode { color: var(--chef-accent); font-size: 12px; font-weight: 600; }
+.dsh-chef-inside { display: grid; padding: 16px 10px 22px; gap: 14px; }
+.dsh-chef-inside .dsh-chef-expected { padding: 12px; background: var(--chef-subtle); color: var(--chef-ink); border-radius: 7px; }
+.dsh-chef-expected strong { display: block; font-size: 12px; color: var(--chef-accent); margin-bottom: 3px; }
+.dsh-chef-notice { padding: 12px 14px; border-radius: 8px; background: var(--chef-apricot); color: var(--chef-amber); font-size: 13px; }
+.dsh-chef-drawer .dsh-chef-approval-route { margin-block: 8px 0; overflow-wrap: anywhere; }
+.dsh-chef-notice ul { padding-inline-start: 18px; margin: 6px 0 0; }
+.dsh-chef-inbox { max-height: 145px; overflow: auto; }
+.dsh-chef-inbox button { display: flex; gap: 5px; flex-wrap: wrap; align-items: center; justify-content: space-between; width: 100%; background: transparent; border: 0; color: inherit; text-align: start; padding: 8px 0; font: inherit; }
+.dsh-chef-inbox button:hover strong { text-decoration: underline; }
+.dsh-chef-inbox button:focus-visible { outline-offset: -2px; }
+.dsh-chef-footer { padding-top: 3px; }
+.dsh-chef-progress .dsh-chef-title select { flex: 1; font-size: 15px; font-weight: 600; }
+.dsh-chef-progress .dsh-chef-title + small { margin-top: -9px; }
+.dsh-chef-progress .dsh-chef-counts { font-size: 13px; }
+.dsh-chef-meter { display: flex; gap: 3px; }
+.dsh-chef-meter span { flex: 1; height: 6px; background: var(--chef-line); border-radius: 3px; }
+.dsh-chef-meter [data-state="active"] { background: #6baee0; }
+.dsh-chef-meter [data-state="attention"] { background: #e59048; }
+.dsh-chef-meter [data-state="done"] { background: var(--chef-accent); }
+.dsh-chef-progress .dsh-chef-task-row { border-block-start: 1px solid var(--chef-line); margin-top: -12px; }
+.dsh-chef-task-row[data-state="attention"] .dsh-chef-step-mode { color: var(--chef-amber); }
+.dsh-chef-task-row[data-state="active"] .dsh-chef-step-mode { color: var(--chef-blue); }
+.dsh-chef-frozen > summary { display: list-item; padding: 6px 0; font-weight: 600; }
+.dsh-chef-drawer .dsh-chef-btn.ghost { min-width: 36px; }
+.dsh-chef-drawer .dsh-chef-action-error { margin: 0; }
+.dsh-chef-evidence { padding: 10px; background: var(--chef-subtle); border-radius: 7px; font-size: 12px; }
+.dsh-chef-evidence h4, .dsh-chef-evidence p { margin: 0 0 6px; }
+.dsh-chef-evidence strong { margin-left: 6px; }
+.dsh-chef-evidence summary { cursor: pointer; color: var(--chef-accent); }
+.dsh-chef-tab .dsh-chef-columns { grid-template-columns: repeat(4, minmax(170px, 1fr)); overflow-x: auto; }
+.dsh-chef-tab .dsh-chef-run-actions { flex-wrap: wrap; }
+.dsh-chef-tab .dsh-chef-run-header { flex-wrap: wrap; overflow-wrap: anywhere; max-height: 40%; overflow: auto; }
+.dsh-chef-tab .dsh-chef-run-menu { background: var(--chef-paper); color: var(--chef-ink); }
+.dsh-chef-tab .dsh-chef-action-error { overflow-wrap: anywhere; }
+@container chef-tab (max-width: 840px) {
+  .dsh-chef-header { padding: 9px 12px 0; gap: 2px 10px; }
+  .dsh-chef-header h2 { margin-right: auto; }
+  .dsh-chef-header .dsh-chef-segments { order: 4; flex: 1 0 100%; }
+  .dsh-chef-header .dsh-chef-segment { flex: 1; padding: 0 5px; }
+  .dsh-chef-header .dsh-chef-pill { max-width: 100%; font-size: 11px; }
+  .dsh-chef-body, .dsh-chef-body.dsh-chef-flow-body, .dsh-chef-overview-body:not([hidden]) { grid-template-columns: minmax(0, 1fr); position: relative; }
+  .dsh-chef-body:not(.dsh-chef-flow-body) { grid-template-rows: auto minmax(0, 1fr); }
+  .dsh-chef-runs { border-inline-end: none; border-bottom: 1px solid var(--chef-line); max-height: 108px; }
+  .dsh-chef-runs:has(.dsh-chef-run-menu) { max-height: 55%; }
+  .dsh-chef-body:has(.dsh-chef-drawer) > :not(.dsh-chef-drawer),
+  .dsh-chef-overview-body:has(.dsh-chef-drawer) > :not(.dsh-chef-drawer) { visibility: hidden; }
+  .dsh-chef-drawer { width: auto; z-index: 3; position: absolute; inset: 0; border: 0; }
+}
+@container chef-main (max-width: 600px) {
+  .dsh-chef-line { gap: 7px; }
+  .dsh-chef-edit { grid-template-columns: minmax(0, 1fr); }
+  .dsh-chef-modes { justify-self: start; }
+  .dsh-chef-modes button, .dsh-chef-overview .dsh-chef-btn { min-height: 38px; }
+  .dsh-chef-inside { padding-inline: 0; }
+  .dsh-chef-step > summary, .dsh-chef-task-row { grid-template-columns: auto minmax(0, 1fr) auto; gap: 4px 9px; padding: 10px 2px; }
+  .dsh-chef-step-mode { grid-column: 2; }
+  .dsh-chef-step > summary::after, .dsh-chef-task-row::after { grid-column: 3; grid-row: 1; }
+  .dsh-chef-compose .dsh-chef-buttons { gap: 3px; }
+  .dsh-chef-compose .dsh-chef-buttons small { flex-basis: 100%; }
+  .dsh-chef-overview .dsh-chef-btn.primary { min-width: 0; }
+  .dsh-chef-overview :is(select, textarea) { font-size: 16px; }
+  .dsh-chef-context > span { flex-basis: 100%; }
+  .dsh-chef-overview .dsh-chef-context .dsh-chef-btn { min-height: 30px; }
+}
+@container chef-tab (max-width: 380px) {
+  .dsh-chef-header h2 { font-size: 14px; }
+  .dsh-chef-header .dsh-chef-scope { max-width: 119px; }
+  .dsh-chef-header .dsh-chef-segment { font-size: 12px; padding-inline: 3px; }
+  .dsh-chef-header h2 svg { display: none; }
+}
+.dsh-chef-plan > .dsh-chef-footer {
+  position: sticky;
+  bottom: 0;
+  background: var(--chef-paper);
+  border-top: 1px solid var(--chef-line);
+  padding: 12px 0;
+  margin-bottom: -12px;
+  z-index: 1;
+}
+.dsh-chef-overview { scroll-padding-block: 8px 108px; }
+.dsh-chef-overview .dsh-chef-context { gap: 2px 8px; }
+.dsh-chef-overview .dsh-chef-context > span { flex: 1 1 175px; }
+.dsh-chef-overview .dsh-chef-context > .dsh-chef-buttons { margin-left: auto; }
+.dsh-chef-tab .dsh-chef-action-error { max-height: 25%; overflow-y: auto; }
+.dsh-chef-header .dsh-chef-pill { min-height: 25px; }
+@container chef-main (max-width: 430px) {
+  .dsh-chef-plan > .dsh-chef-footer { gap: 5px; }
+  .dsh-chef-plan > .dsh-chef-footer > .dsh-chef-buttons { flex: 1 0 100%; gap: 4px; }
+  .dsh-chef-plan > .dsh-chef-footer .dsh-chef-btn { flex: 1; padding: 7px; }
+  .dsh-chef-plan > .dsh-chef-footer > .dsh-chef-btn.ghost { min-height: 24px; padding: 2px; }
+}
+.dsh-chef-guide { container: chef-guide / inline-size; overflow-wrap: anywhere; font-size: 13px; min-width: 0; }
+.dsh-chef-guide > input { width: 100%; min-width: 0; font: inherit; color: inherit; padding: 10px 12px; background: transparent; border: 1px solid var(--chef-muted); border-radius: 7px; margin: 12px 0 6px; }
+.dsh-chef-guide article { padding: 14px 0; border-bottom: 1px solid var(--chef-line, #818e8a44); }
+.dsh-chef-guide a { font-weight: 650; color: var(--chef-accent); }
+.dsh-chef-guide article p { color: inherit; margin-top: 4px; }
+.dsh-chef-correction { display: block; margin: 12px 0; font-size: 13px; }
+.dsh-chef-proof textarea, .dsh-chef-correction textarea {
+  display: block; box-sizing: border-box; width: 100%; margin: 8px 0; padding: 10px;
+  background: transparent; color: inherit; font: inherit; border: 1px solid #829c98; border-radius: 6px; resize: vertical;
+}
+.dsh-chef-evidence :is(pre,code), .dsh-chef-proof pre { white-space: pre-wrap; overflow-wrap: anywhere; }
+
+/* The guide and Settings use the same update controls. Only the result list
+   scrolls, keeping the host schedule and search accessible on long catalogs. */
+.dsh-chef-settings .dsh-chef-guide { margin-block: 14px 20px; }
+.dsh-chef-guide *, .dsh-chef-guide *::before, .dsh-chef-guide *::after { box-sizing: border-box; }
+.dsh-chef-guide-nav { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 16px; }
+.dsh-chef-guide-nav button {
+  display: flex; align-items: center; gap: 8px; padding: 7px 3px;
+  min-height: 38px; color: var(--chef-muted); background: transparent;
+  font: inherit; font-weight: 600; cursor: pointer; border: 0;
+}
+.dsh-chef-guide-nav button:hover, .dsh-chef-guide-nav button[aria-expanded="true"] { color: var(--chef-accent); }
+.dsh-chef-guide-nav button::before, .dsh-chef-skill-row > summary::after {
+  content: ''; width: 7px; height: 7px; flex: none;
+  border-right: 1.5px solid currentColor; border-top: 1.5px solid currentColor;
+  transform: rotate(45deg); margin-right: 3px;
+}
+.dsh-chef-guide-nav button[aria-expanded="true"]::before, .dsh-chef-skill-row[open] > summary::after {
+  transform: translateY(-2px) rotate(135deg);
+}
+.dsh-chef-guide-nav + p { margin-top: 8px; }
+.dsh-chef-guide :is(button, summary, a, select, input):focus-visible { outline: 2px solid var(--chef-accent); outline-offset: 2px; }
+.dsh-chef-guide .dsh-chef-updates {
+  display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px;
+  padding: clamp(12px, 2.8cqw, 21px); margin-top: 6px;
+  background: var(--chef-paper); color: var(--chef-ink);
+  border: 1px solid var(--chef-line); border-radius: 12px; line-height: 1.45;
+}
+.dsh-chef-updates p { margin: 0; color: inherit; }
+.dsh-chef-guide small { color: var(--chef-muted); font-size: 12px; line-height: 1.45; }
+.dsh-chef-updates small { display: block; }
+.dsh-chef-updates a { text-underline-offset: 2px; }
+.dsh-chef-updates :is(select, input) {
+  color: var(--chef-ink); background: var(--chef-paper); border: 1px solid var(--chef-edge);
+  font: inherit; padding: 7px 9px; border-radius: 7px; min-width: 0; width: 100%;
+  min-height: 36px; margin: 0; text-overflow: ellipsis;
+}
+.dsh-chef-updates :is(select, summary) { cursor: pointer; }
+.dsh-chef-updates :is(select, input):disabled { opacity: .68; cursor: default; }
+.dsh-chef-updates input[aria-invalid="true"] { border-color: var(--chef-amber); }
+.dsh-chef-updates input::placeholder { color: var(--chef-muted); opacity: 1; }
+.dsh-chef-settings .dsh-chef-updates .dsh-chef-btn {
+  border-color: var(--chef-line); min-height: 36px; font-weight: 600;
+  color: var(--chef-accent); background: var(--chef-paper); border-radius: 7px;
+}
+.dsh-chef-settings .dsh-chef-updates .dsh-chef-btn:not(:disabled):hover { background: var(--chef-mint); }
+.dsh-chef-settings .dsh-chef-updates .dsh-chef-btn.primary { background: var(--chef-solid); color: #fff; }
+.dsh-chef-settings .dsh-chef-updates .dsh-chef-btn.primary:hover:not(:disabled) { background: #005b51; }
+.dsh-chef-update-head { display: grid; gap: 12px; }
+.dsh-chef-update-times, .dsh-chef-schedule { display: flex; align-items: end; flex-wrap: wrap; gap: 9px 14px; }
+.dsh-chef-update-times > div { display: grid; gap: 3px; }
+.dsh-chef-update-times > div:first-child { border-inline-end: 1px solid var(--chef-line); padding-inline-end: 14px; }
+.dsh-chef-update-times strong { font-weight: 600; font-variant-numeric: tabular-nums; }
+.dsh-chef-schedule { padding-top: 12px; border-top: 1px solid var(--chef-line); }
+.dsh-chef-schedule label { display: grid; gap: 4px; min-width: 0; font-weight: 600; }
+.dsh-chef-schedule label > :is(input, select) { font-weight: 450; }
+.dsh-chef-schedule input { max-width: 105px; }
+.dsh-chef-updates > [role="status"]:empty { display: none; }
+.dsh-chef-updates > [role="status"] { padding: 9px 12px; color: var(--chef-accent); background: var(--chef-mint); border-radius: 7px; }
+.dsh-chef-updates .dsh-chef-notice { color: var(--chef-amber); }
+.dsh-chef-update-filter { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 194px); gap: 8px; }
+.dsh-chef-update-list { max-height: min(480px, 60vh); overflow-y: auto; scroll-padding-block: 8px; }
+.dsh-chef-skill-row { border-top: 1px solid var(--chef-line); }
+.dsh-chef-skill-row > summary {
+  display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center;
+  gap: 10px; color: var(--chef-ink); list-style: none; padding: 10px 8px;
+}
+.dsh-chef-skill-row > summary::-webkit-details-marker { display: none; }
+.dsh-chef-guide .dsh-chef-skill-row > summary:focus-visible { outline-offset: -2px; }
+.dsh-chef-skill-row > summary:hover, .dsh-chef-skill-row[open] > summary { background: var(--chef-subtle); }
+.dsh-chef-update-tags { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; font-size: 12px; }
+.dsh-chef-update-tags > span { padding: 3px 9px; border-radius: 14px; color: var(--chef-muted); background: var(--chef-subtle); font-weight: 600; }
+.dsh-chef-skill-row[data-status="current"] .dsh-chef-update-tags > span { color: var(--chef-accent); background: var(--chef-mint); }
+.dsh-chef-skill-row[data-status="update"] .dsh-chef-update-tags > span { color: var(--chef-blue); background: var(--chef-sky); }
+.dsh-chef-skill-row:is([data-status="changed"], [data-status="blocked"]) .dsh-chef-update-tags > span {
+  color: var(--chef-amber); background: var(--chef-apricot);
+}
+.dsh-chef-skill-info { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; padding: 12px 8px 16px; }
+.dsh-chef-updates code { font-size: 12px; white-space: pre-wrap; overflow-wrap: anywhere; color: inherit; }
+.dsh-chef-file-changes ul { list-style: none; padding: 0; margin: 6px 0 0; }
+.dsh-chef-file-changes li { display: grid; grid-template-columns: 70px minmax(0, 1fr); gap: 6px; padding: 3px 0; }
+.dsh-chef-file-changes li span { font-size: 12px; color: var(--chef-muted); }
+.dsh-chef-file-changes [data-kind="modify"] { color: var(--chef-blue); }
+.dsh-chef-file-changes [data-kind="add"] { color: var(--chef-accent); }
+.dsh-chef-file-changes [data-kind="remove"] { color: var(--chef-amber); }
+.dsh-chef-update-confirm { display: grid; gap: 8px; background: var(--chef-subtle); padding: 12px; border-radius: 7px; }
+@container chef-guide (max-width: 540px) {
+  .dsh-chef-guide .dsh-chef-updates :is(select, input) { font-size: 16px; }
+  .dsh-chef-guide .dsh-chef-updates .dsh-chef-btn { min-height: 39px; min-width: 0; padding: 7px 10px; }
+  .dsh-chef-update-filter { grid-template-columns: minmax(0, 1fr); }
+  .dsh-chef-update-times > div:first-child { border-inline-end: 0; padding-inline-end: 0; }
+  .dsh-chef-skill-row > summary { grid-template-columns: minmax(0, 1fr) auto; gap: 6px 8px; }
+  .dsh-chef-update-tags { grid-column: 1; }
+  .dsh-chef-skill-row > summary::after { grid-column: 2; grid-row: 1 / 3; }
+  .dsh-chef-schedule { gap: 8px; }
+  .dsh-chef-update-confirm { padding: 10px; }
+}
+
+/* The work area owns its height. Only the report body scrolls. */
+.dsh-chef-body, .dsh-chef-overview-body:not([hidden]) { position: relative; min-width: 0; }
+.dsh-chef-drawer *, .dsh-chef-approvals * { box-sizing: border-box; }
+.dsh-chef-splitter {
+  cursor: col-resize; touch-action: none; user-select: none; position: absolute;
+  inset: 0 auto 0 0; width: 12px; display: grid; place-items: center; z-index: 2;
+}
+.dsh-chef-splitter::after {
+  content: ''; width: 4px; height: 52px; border-radius: 8px; background: var(--chef-edge);
+}
+.dsh-chef-splitter:is(:hover,:focus-visible,:active) { background: var(--chef-mint); }
+.dsh-chef-splitter:is(:hover,:focus-visible,:active)::after { background: var(--chef-accent); }
+.dsh-chef-drawer > header {
+  display: flex; gap: 6px; align-items: center; flex: none;
+  padding: 12px 16px 12px 24px; border-bottom: 1px solid var(--chef-line);
+}
+.dsh-chef-drawer > header h3 {
+  margin: 0 auto 0 0; font-size: 17px; line-height: 1.3; font-weight: 650; color: inherit; letter-spacing: -.012em;
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+}
+.dsh-chef-drawer > header button { display: inline-flex; align-items: center; gap: 6px; flex: none; font-size: 13px; }
+.dsh-chef-drawer > header button:last-child { justify-content: center; border: 0; padding: 0; font-size: 17px; }
+.dsh-chef-drawer[data-expanded="true"] { position: absolute; inset: 0; width: auto; border: 0; z-index: 3; }
+:is(.dsh-chef-body,.dsh-chef-overview-body):has(> .dsh-chef-drawer[data-expanded="true"]) > :not(.dsh-chef-drawer) { visibility: hidden; }
+.dsh-chef-report-scroll { flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain; scrollbar-gutter: stable; }
+.dsh-chef-report-inner {
+  display: flex; flex-direction: column; gap: 14px; width: 100%; max-width: 830px;
+  margin: 0 auto; padding: 22px clamp(22px, 4.6cqw, 38px) 56px; font-size: 15px; line-height: 1.58;
+}
+.dsh-chef-report-inner > h4, .dsh-chef-report-inner .dsh-chef-evidence h4 {
+  margin: 0; color: var(--chef-muted); font-size: 12px; font-weight: 700;
+  text-transform: uppercase; letter-spacing: .075em;
+}
+.dsh-chef-prose { color: var(--chef-ink); margin: 0 0 8px; font-size: 15px; overflow-wrap: anywhere; }
+.dsh-chef-prose strong { color: inherit; font-weight: 650; }
+.dsh-chef-prose > * { margin: 0 0 .95em; }
+.dsh-chef-prose > :last-child { margin-bottom: 0; }
+.dsh-chef-prose h5 { color: var(--chef-ink); font-weight: 650; font-size: 17px; letter-spacing: -.01em; line-height: 1.35; margin: 1.28em 0 .62em; }
+.dsh-chef-prose h5:first-child { margin-top: 0; }
+.dsh-chef-prose p { white-space: pre-line; }
+.dsh-chef-prose :is(ol,ul) { padding-inline-start: 1.55em; }
+.dsh-chef-prose li { margin: .28em 0; }
+.dsh-chef-prose li p { margin: .28em 0; }
+.dsh-chef-prose hr { border: 0; border-top: 1px solid var(--chef-line); }
+.dsh-chef-prose blockquote { border-left: 3px solid var(--chef-edge); padding: 0 1em; margin-inline: 0; color: var(--chef-muted); }
+.dsh-chef-report-inner :is(code,kbd) { font: .91em/1.45 ui-monospace, Menlo, monospace; color: inherit; opacity: 1; }
+.dsh-chef-prose code { padding: 2px 4px; background: var(--chef-subtle); border-radius: 4px; color: var(--chef-accent); }
+.dsh-chef-prose pre { padding: 12px; white-space: pre-wrap; background: var(--chef-subtle); border-radius: 8px; }
+.dsh-chef-prose pre code { padding: 0; color: var(--chef-ink); }
+.dsh-chef-table { overflow-x: auto; border: 1px solid var(--chef-line); border-radius: 8px; }
+.dsh-chef-table table { border-collapse: collapse; width: 100%; font: inherit; font-size: 14px; }
+.dsh-chef-table :is(th,td) { padding: 10px 12px; text-align: left; vertical-align: top; min-width: 90px; border: 0; }
+.dsh-chef-table th { font-weight: 650; color: var(--chef-muted); background: var(--chef-subtle); font-size: 13px; }
+.dsh-chef-table td { border-top: 1px solid var(--chef-line); }
+.dsh-chef-report-inner .dsh-chef-evidence { padding: 14px; font-size: 14px; }
+.dsh-chef-report-inner .dsh-chef-evidence h4 { margin-bottom: 6px; }
+.dsh-chef-report-inner .dsh-chef-brief { font-size: 14px; line-height: 1.58; }
+.dsh-chef-disclosure { border-top: 1px solid var(--chef-line); }
+.dsh-chef-disclosure > summary { cursor: pointer; padding-block: 12px 6px; color: var(--chef-accent); font-size: 14px; font-weight: 600; }
+.dsh-chef-disclosure dl { font-size: 14px; gap: 8px 16px; padding: 10px 0; grid-template-columns: minmax(90px, 31%) minmax(0, 1fr); }
+.dsh-chef-disclosure dt { opacity: 1; color: var(--chef-muted); }
+.dsh-chef-disclosure dd { margin: 0; }
+.dsh-chef-dotcount {
+  position: absolute; top: -6px; right: -6px; padding: 1px 5px; font: 700 11px/16px system-ui;
+  color: #fff; background: #a64411; border-radius: 12px; box-shadow: 0 0 0 2px canvas;
+}
+.dsh-chef-notifications {
+  display: flex; gap: 6px 12px; flex-wrap: wrap; justify-content: space-between;
+  padding: 10px 12px; align-items: center; border-radius: 8px;
+  background: var(--chef-subtle); color: var(--chef-muted); font-size: 13px;
+}
+.dsh-chef-notifications small { flex-basis: 100%; }
+.dsh-chef-notifications button { font-size: 13px; }
+
+/* The orange strip points to a decision without acting on it. */
+.dsh-chef-approvals {
+  color: var(--chef-ink); background: var(--chef-apricot);
+  display: flex; align-items: center; justify-content: center; gap: 16px;
+  padding: 12px clamp(12px, 3cqw, 34px); flex: none; border-bottom: 1px solid var(--chef-line);
+}
+.dsh-chef-approvals [role=status] { min-width: 0; width: min(690px, 65%); font-size: 13px; }
+.dsh-chef-approvals [role=status] > span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dsh-chef-approvals strong { color: var(--chef-amber); font-size: 15px; display: block; margin-bottom: 3px; }
+.dsh-chef-approvals strong span { font-size: 12px; vertical-align: 1px; margin-right: 4px; }
+.dsh-chef-approvals button, .dsh-chef-decision button { padding: 8px 14px; font-family: inherit; font-size: 14px; line-height: 1.25; min-height: 38px; }
+.dsh-chef-approvals button { font-weight: 600; flex: none; border-radius: 7px; }
+.dsh-chef-decision {
+  flex: 0 1 auto; max-height: 55%; overflow: auto; min-height: 0;
+  color: var(--chef-ink); background: var(--chef-apricot);
+  border-bottom: 1px solid var(--chef-line); padding: 14px 20px 14px 24px;
+}
+.dsh-chef-files { margin-top: 8px; font-size: 13px; overflow-wrap: anywhere; }
+.dsh-chef-files > div { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; }
+.dsh-chef-files > div b { flex: 1 1 220px; line-height: 1.45; }
+.dsh-chef-files .dsh-chef-btn.ghost { min-height: 28px; padding: 4px 8px; }
+.dsh-chef-files code { font-size: 12px; }
+.dsh-chef-decision-row { display: flex; align-items: center; gap: 8px 16px; flex-wrap: wrap; justify-content: space-between; }
+.dsh-chef-decision strong { font-size: 15px; color: var(--chef-amber); }
+.dsh-chef-decision p, .dsh-chef-notify-choice { color: var(--chef-ink); line-height: 1.45; font-size: 13px; margin: 7px 0 0; }
+.dsh-chef-notify-choice { display: flex; align-items: start; gap: 7px; cursor: pointer; }
+.dsh-chef-notify-choice input { margin: 2px 0; flex-shrink: 0; accent-color: var(--chef-solid); width: 16px; height: 16px; }
+.dsh-chef-decision .dsh-chef-btn.primary { padding-inline: 22px; }
+.dsh-chef-decision .dsh-chef-btn:disabled { opacity: .55; }
+.dsh-chef-decision .dsh-chef-correction textarea { margin-top: 5px; min-height: 55px; max-height: 110px; width: 100%; font: inherit; background: var(--chef-paper); }
+@container chef-tab (max-width: 840px) {
+  .dsh-chef-splitter, .dsh-chef-drawer > header .dsh-chef-zoom { display: none; }
+  .dsh-chef-approvals { gap: 6px; padding: 9px 12px; }
+  .dsh-chef-approvals button { padding-inline: 9px; font-size: 13px; }
+}
+@container chef-tab (max-width: 485px) {
+  .dsh-chef-approvals [role=status] > span { display: none; }
+  .dsh-chef-approvals strong { font-size: 13px; line-height: 1.25; }
+  .dsh-chef-approvals strong span { display: none; }
+}
+@container chef-report (max-width: 525px) {
+  .dsh-chef-decision, .dsh-chef-drawer > header { padding: 9px 14px 10px 18px; }
+  .dsh-chef-decision .dsh-chef-buttons { flex: 1 0 100%; flex-wrap: nowrap; }
+  .dsh-chef-decision .dsh-chef-btn { padding-inline: 7px; flex: 1 1 auto; min-height: 41px; }
+  .dsh-chef-report-inner { padding: 16px 15px 44px 18px; }
+  .dsh-chef-table :is(th,td) { padding: 8px; }
+  .dsh-chef-decision .dsh-chef-correction textarea { font-size: 16px; }
+}
+@container chef-report (max-height: 410px) {
+  .dsh-chef-drawer > header { padding-block: 4px; }
+  .dsh-chef-decision { max-height: 66%; padding-block: 8px; }
+  .dsh-chef-decision p { margin-top: 4px; font-size: 12px; }
+}
+
+/* Keep the method, role and supporting checks visible on collapsed steps. */
+.dsh-chef-chat-hint { font-size: 13px; color: var(--chef-muted); border-left: 3px solid var(--chef-accent); padding-left: 12px; }
+.dsh-chef-context .dsh-chef-btn.dsh-chef-library { background: var(--chef-mint); color: var(--chef-accent); font-weight: 650; border-color: var(--chef-edge); }
+.dsh-chef-goal > summary { font-size: 16px; font-weight: 620; line-height: 1.4; }
+.dsh-chef-goal > p { margin-top: 12px; white-space: pre-line; }
+.dsh-chef-role-name { display: inline-block; margin-left: 9px; color: var(--chef-muted); font-size: 13px; }
+.dsh-chef-methods { display: flex; gap: 5px 18px; align-items: baseline; flex-wrap: wrap; margin-top: 7px; font-size: 12px; line-height: 1.45; }
+.dsh-chef-methods > span { display: flex; gap: 4px 7px; align-items: baseline; min-width: 0; flex-wrap: wrap; }
+.dsh-chef-methods > span > span, .dsh-chef-methods i { color: var(--chef-muted); font-style: normal; font-weight: 450; }
+.dsh-chef-methods b { border-radius: 5px; background: var(--chef-subtle); color: var(--chef-ink); padding: 2px 7px; font-weight: 550; overflow-wrap: anywhere; }
+.dsh-chef-methods > span:first-child b { background: var(--chef-mint); color: var(--chef-accent); font-weight: 650; }
+.dsh-chef-methods.compact { display: grid; gap: 2px; margin: 0; font-size: 10.5px; }
+.dsh-chef-methods.compact > span { display: grid; grid-template-columns: 62px minmax(0,1fr); gap: 2px 4px; white-space: nowrap; overflow: hidden; }
+.dsh-chef-methods.compact > span > :is(b,i) { grid-column: 2; justify-self: start; max-width: 100%; }
+.dsh-chef-methods.compact b { overflow: hidden; text-overflow: ellipsis; padding: 1px 3px; }
+.dsh-chef-assigned { background: var(--chef-subtle); padding: 12px 14px; border-radius: 8px; font-size: 13px; line-height: 1.5; }
+.dsh-chef-assigned summary { color: var(--chef-accent); cursor: pointer; font-weight: 650; }
+.dsh-chef-assigned a { color: var(--chef-accent); }
+.dsh-chef-assigned p { margin: 5px 0; }
+.dsh-chef-assigned > div { padding-top: 6px; }
+
+/* Dialog keeps the draft and its scroll position intact while comparing skills. */
+.dsh-chef-explorer {
+  background: var(--chef-paper); color: var(--chef-ink); padding: 0;
+  width: min(850px, 95vw); max-width: 96vw; height: min(820px, 90dvh); max-height: 95dvh;
+  border: 1px solid var(--chef-edge); border-radius: 16px;
+  box-shadow: 0 18px 80px #00151738; overflow: hidden;
+  font-size: 14px; line-height: 1.45; container: chef-skills / inline-size;
+}
+.dsh-chef-explorer[open] { display: grid; grid-template-rows: auto minmax(0,1fr); }
+.dsh-chef-explorer::backdrop { background: #071b2373; }
+.dsh-chef-explorer > header { padding: 20px 24px 14px; border-bottom: 1px solid var(--chef-line); display: grid; gap: 12px; }
+.dsh-chef-explorer h3 { margin: 0; font-size: 21px; }
+.dsh-chef-explorer .dsh-chef-line { justify-content: space-between; }
+.dsh-chef-explorer :is(input,select) {
+  font: inherit; width: 100%; min-width: 0; min-height: 38px; padding: 7px 10px;
+  background: var(--chef-paper); color: var(--chef-ink); border: 1px solid var(--chef-edge); border-radius: 7px;
+}
+.dsh-chef-target { background: var(--chef-subtle); border-radius: 10px; padding: 12px; }
+.dsh-chef-target label { display: grid; grid-template-columns: auto minmax(0,1fr); align-items: center; gap: 12px; font-size: 13px; font-weight: 600; }
+.dsh-chef-slots { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; margin-top: 8px; }
+.dsh-chef-slots > div { background: var(--chef-paper); padding: 8px 10px; border-radius: 6px; overflow-wrap: anywhere; min-width: 0; position: relative; }
+.dsh-chef-slots > div:first-child { background: var(--chef-mint); color: var(--chef-accent); }
+.dsh-chef-slots > div:has(button) { padding-right: 30px; }
+.dsh-chef-slots b { font-size: 13px; font-weight: 600; }
+.dsh-chef-slots button { background: transparent; color: inherit; position: absolute; top: 50%; right: 0; border: 0; transform: translateY(-50%); height: 32px; width: 30px; font-size: 17px; }
+.dsh-chef-search { display: grid; grid-template-columns: minmax(0,1fr) minmax(130px,32%); gap: 10px; }
+.dsh-chef-filters { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+.dsh-chef-filters small { margin-left: auto; }
+.dsh-chef-filters button { color: var(--chef-muted); background: transparent; border: none; font-size: 13px; padding: 7px 10px; font-weight: 550; border-radius: 6px; }
+.dsh-chef-filters button[aria-pressed=true], .dsh-chef-filters button:hover { background: var(--chef-mint); color: var(--chef-accent); }
+.dsh-chef-example { color: var(--chef-ink); background: var(--chef-mint); border-radius: 7px; font-size: 13px; line-height: 1.5; margin: 12px 0 0; padding: 10px 12px; overflow-wrap: anywhere; }
+.dsh-chef-results { overflow: auto; overscroll-behavior: contain; padding: 0 24px 20px; }
+.dsh-chef-results article { display: grid; gap: 5px; padding: 17px 0; border-bottom: 1px solid var(--chef-line); }
+.dsh-chef-results article p { color: var(--chef-ink); font-size: 14px; line-height: 1.55; margin: 2px 0; }
+.dsh-chef-results article a { font-size: 15px; color: var(--chef-accent); font-weight: 650; text-underline-offset: 3px; text-decoration: none; }
+.dsh-chef-results article a:hover { text-decoration: underline; }
+.dsh-chef-results [data-status] { color: var(--chef-muted); background: var(--chef-subtle); font-weight: 550; padding: 3px 8px; border-radius: 6px; }
+.dsh-chef-results [data-status="ready"] { background: var(--chef-mint); color: var(--chef-accent); }
+.dsh-chef-results .dsh-chef-buttons { justify-content: flex-start; margin-top: 3px; }
+.dsh-chef-results .dsh-chef-buttons .dsh-chef-btn { padding: 6px 12px; }
+.dsh-chef-results > div { padding-block: 20px; display: grid; gap: 12px; }
+@container chef-skills (max-width: 580px) {
+  .dsh-chef-explorer > header { padding: 12px; gap: 7px; }
+  .dsh-chef-target { padding: 8px; }
+  .dsh-chef-slots { gap: 4px; }
+  .dsh-chef-slots > div { padding: 6px; }
+  .dsh-chef-slots :is(small,b) { font-size: 11px; }
+  .dsh-chef-filters button { padding: 6px 7px; font-size: 12px; }
+  .dsh-chef-results { padding: 0 12px 14px; }
+  .dsh-chef-explorer :is(input,select) { font-size: 16px; }
+}
+@media (max-height: 740px) {
+  .dsh-chef-explorer[open] { display: block; overflow: auto; overscroll-behavior: contain; }
+  .dsh-chef-explorer header > .dsh-chef-line { position: sticky; top: 0; background: var(--chef-paper); z-index: 1; }
+  .dsh-chef-results { overflow: visible; }
+}
+
+.dsh-chef-overview .dsh-chef-method-hint { margin: 0 0 10px; }
+.dsh-chef-overview .dsh-chef-quiet { color: var(--chef-amber); margin-top: 6px; }
+.dsh-chef-overview .dsh-chef-checkpoint-line { margin-top: 6px; color: var(--chef-accent); }
+.dsh-chef-board .dsh-chef-task-subject { overflow-wrap: anywhere; }
+
+/* Draft choices are previews. Use the same colors as the live board, without
+   assigning progress colors or completion marks before the run has started. */
+.dsh-chef-proposal { border-inline-start: 3px solid #16836e; padding: 4px 12px; }
+.dsh-chef-proposal[data-error="true"] { border-color: #cc762f; }
+.dsh-chef-proposal > div { margin-top: 6px; white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.55; }
+.dsh-chef-presets {
+  display: inline-flex; gap: 2px; padding: 3px; border-radius: 8px;
+  background: var(--chef-subtle); max-width: 100%;
+}
+.dsh-chef-presets button {
+  color: var(--chef-muted); background: transparent; border: 0; border-radius: 6px; font: inherit;
+  font-size: 12px; font-weight: 550; min-height: 32px; padding: 5px 11px;
+}
+.dsh-chef-presets button[aria-pressed="true"], .dsh-chef-presets button:hover:not(:disabled) {
+  color: var(--chef-accent); background: var(--chef-paper); box-shadow: 0 1px 3px #142f3620;
+}
+.dsh-chef-presets button:disabled { opacity: .55; }
+.dsh-chef-layers { margin-top: 16px; border-top: 1px solid var(--chef-line); padding-top: 12px; }
+.dsh-chef-layers fieldset { display: grid; grid-template-columns: minmax(0,1fr); gap: 8px; }
+.dsh-chef-layer-options { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: 8px; }
+.dsh-chef-layer-options button {
+  display: grid; align-content: center; gap: 1px 9px; grid-template-columns: 28px minmax(0,1fr);
+  padding: 10px; border-radius: 8px; text-align: start; background: var(--chef-paper);
+  color: var(--chef-ink); border: 1px solid var(--chef-line); font: inherit; font-size: 13px;
+}
+.dsh-chef-layer-options button[aria-checked="true"] { background: var(--chef-mint); color: var(--chef-accent); border-color: transparent; }
+.dsh-chef-layer-options button:hover:not(:disabled) { border-color: var(--chef-accent); }
+.dsh-chef-layer-options button:disabled > span { opacity: .6; }
+.dsh-chef-layer-options button > span {
+  border-radius: 20px; width: 28px; height: 16px; margin-top: 2px;
+  background: var(--chef-muted); padding: 3px; grid-row: 1 / 3;
+}
+.dsh-chef-layer-options button > span::before { display: block; content: ''; width: 10px; height: 10px; background: var(--chef-paper); border-radius: 50%; }
+.dsh-chef-layer-options button[aria-checked="true"] > span { background: var(--chef-accent); }
+.dsh-chef-layer-options button[aria-checked="true"] > span::before { margin-inline-start: 12px; }
+.dsh-chef-layer-options small { grid-column: 2; }
+.dsh-chef-layers .dsh-chef-layer-warning { color: var(--chef-amber); }
+.dsh-chef-question { display: grid; gap: 6px; margin-top: 12px; }
+.dsh-chef-question > strong { font-size: 13px; }
+.dsh-chef-question > textarea { padding: 7px 10px; margin: 0; font-size: 13px; min-height: 56px; }
+.dsh-chef-question .dsh-chef-buttons button { min-height: 31px; padding-block: 4px; }
+.dsh-chef-plan .dsh-chef-step-heading { padding: 0; }
+.dsh-chef-read-only { color: var(--chef-accent); padding: 5px 0; }
+.dsh-chef-path { overflow: auto; padding: 12px 4px 5px; margin-top: -9px; min-width: 0; }
+.dsh-chef-map { position: relative; }
+.dsh-chef-map > svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
+.dsh-chef-map path { stroke: var(--chef-edge); stroke-width: 1.5; fill: none; stroke-linejoin: round; }
+.dsh-chef-map button {
+  position: absolute; background: var(--chef-subtle); color: var(--chef-ink);
+  border: 1px solid var(--chef-line); border-radius: 8px; display: grid; align-content: center;
+  justify-items: start; padding: 5px 8px; font: inherit; font-size: 12px; text-align: start;
+}
+.dsh-chef-map button[data-kind="build"] { color: var(--chef-accent); background: var(--chef-mint); }
+.dsh-chef-map button[data-kind="review"] { border-color: var(--chef-edge); background: var(--chef-paper); }
+.dsh-chef-map button:hover { border-color: var(--chef-accent); color: var(--chef-accent); }
+.dsh-chef-map button[data-connected="true"]::before {
+  content: ''; position: absolute; right: 100%; top: calc(50% - 3px); border-block: 3px solid transparent;
+  border-left: 6px solid var(--chef-edge);
+}
+.dsh-chef-map button > :is(strong,small) { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; max-width: 100%; }
+.dsh-chef-map button > strong span { color: var(--chef-muted); margin-inline-end: 6px; font-weight: 500; font-variant-numeric: tabular-nums; }
+.dsh-chef-plan .dsh-chef-step { scroll-margin-top: 8px; }
+.dsh-chef-expected p + p { margin-top: 10px; }
+.dsh-chef-advice { display: grid; gap: 6px; }
+.dsh-chef-fit { display: inline-block; color: var(--chef-muted); background: var(--chef-subtle); font-size: 12px; font-weight: 600; padding: 2px 7px; border-radius: 5px; }
+.dsh-chef-fit[data-fit="strong"] { color: var(--chef-accent); background: var(--chef-mint); }
+.dsh-chef-fit:is([data-fit="weak"],[data-fit="incompatible"]) { color: var(--chef-amber); background: var(--chef-apricot); }
+.dsh-chef-step summary .dsh-chef-fit { margin-inline-start: 9px; }
+.dsh-chef-fit-pair, .dsh-chef-recommendations { display: flex; gap: 5px 7px; flex-wrap: wrap; align-items: center; }
+.dsh-chef-fit-pair small { flex: 1 0 100%; }
+.dsh-chef-recommendations button {
+  border: 1px solid var(--chef-line); background: var(--chef-paper); color: var(--chef-accent); border-radius: 6px;
+  font: inherit; font-size: 12px; padding: 5px 9px; font-weight: 550; max-width: 100%; overflow-wrap: anywhere;
+}
+.dsh-chef-recommendations button:not(:disabled):hover { background: var(--chef-mint); }
+@container chef-main (max-width: 660px) {
+  .dsh-chef-layer-options { grid-template-columns: 1fr; gap: 5px; }
+  .dsh-chef-layer-options button { padding: 8px 10px; grid-template-columns: 28px minmax(0,1fr) auto; min-height: 40px; align-items: center; }
+  .dsh-chef-layer-options button > span { grid-row: 1; margin-top: 0; }
+  .dsh-chef-layer-options small { grid-column: auto; text-align: end; }
+  .dsh-chef-presets button { min-height: 36px; }
+  .dsh-chef-recommendations button { min-height: 36px; }
+  .dsh-chef-question > textarea { min-height: 92px; }
+}
+@container chef-main (max-width: 425px) {
+  .dsh-chef-layer-options button { grid-template-columns: 28px minmax(0,1fr); }
+  .dsh-chef-layer-options small { grid-column: 2; text-align: start; }
+  .dsh-chef-layer-options button > span { grid-row: 1 / 3; }
+}
+
+.dsh-chef-claims {font-size:14px; line-height:1.5; overflow-wrap:anywhere; margin:16px 0}
+.dsh-chef-claims > div {border-block-start:1px solid var(--chef-line); padding:12px 0}
+.dsh-chef-claims > div > div {display:flex; justify-content:space-between; flex-wrap:wrap; gap:4px 8px; align-items:baseline}
+.dsh-chef-claims b {font-size:13px; font-weight:600; color:var(--chef-muted)}
+.dsh-chef-claims [data-proof=failed] b, .dsh-chef-claims [data-proof=unverified] b {color:var(--chef-amber)}
+.dsh-chef-claims p {border-inline-start:2px solid var(--chef-line); padding-inline-start:10px; margin:8px 0 0}
+.dsh-chef-claims span,.dsh-chef-claims small {color:var(--chef-muted); font-size:13px}
+.dsh-chef-decision input.dsh-chef-waiver {box-sizing:border-box; display:block; width:100%; padding:8px 10px; border-radius:6px; margin-top:6px; font:inherit; background:var(--chef-paper); color:var(--chef-ink); border:1px solid var(--chef-line)}
+@container chef-skills (max-width: 540px) {
+  .dsh-chef-explorer > header > .dsh-chef-line { display: grid; grid-template-columns: minmax(0, 1fr) auto; }
+  .dsh-chef-explorer > header > .dsh-chef-line h3 { font-size: 16px; }
+  .dsh-chef-explorer > header > .dsh-chef-line .dsh-chef-btn { font-size: 12px; padding-inline: 7px; }
+  .dsh-chef-explorer > header > .dsh-chef-line small { font-size: 11px; line-height: 1.25; }
+  .dsh-chef-target label { font-size: 12px; gap: 5px; }
+  .dsh-chef-slots { grid-template-columns: minmax(0, 1fr); }
+  .dsh-chef-slots > div {
+    display: grid; grid-template-columns: minmax(0, 97px) minmax(0, 1fr);
+    align-items: center; min-height: 32px; gap: 5px;
+  }
+  .dsh-chef-slots b { font-size: 12px; line-height: 1.25; }
+  .dsh-chef-explorer header > small { line-height: 1.3; }
+  .dsh-chef-explorer .dsh-chef-search { grid-template-columns: minmax(0, 1fr) minmax(0, 42%); gap: 5px; }
+  .dsh-chef-filters { gap: 3px; }
+  .dsh-chef-filters button { padding: 5px; }
+  .dsh-chef-results article, .dsh-chef-results article a { overflow-wrap: anywhere; }
+}
+
+/* Deliberate scope decisions and preauthorized execution limits. */
+.dsh-chef-round, .dsh-chef-controls, .dsh-chef-recovery {
+  display: grid; grid-template-columns: minmax(0,1fr); gap: 11px; padding: 16px;
+  margin-block: 12px; border: 1px solid var(--chef-line); border-radius: 10px;
+  background: var(--chef-paper); font-size: 14px; color: var(--chef-ink);
+}
+.dsh-chef-round[data-complete="false"] { background: var(--chef-mint); border-color: var(--chef-accent); }
+.dsh-chef-round small, .dsh-chef-controls small { font-size: 13px; color: var(--chef-muted); display: block; }
+.dsh-chef-controls details > summary { font-weight: 600; color: var(--chef-accent); }
+.dsh-chef-controls details[open] > summary { margin-bottom: 10px; }
+.dsh-chef-choice, .dsh-chef-controls label, .dsh-chef-recovery label { display: grid; gap: 5px; font-weight: 550; min-width: 0; }
+.dsh-chef-choice strong { font-weight: 600; }
+.dsh-chef-round .dsh-chef-choice p { white-space: pre-line; color: inherit; font-weight: 400; }
+.dsh-chef-controls input, .dsh-chef-recovery textarea, .dsh-chef-round textarea {
+  background: var(--chef-paper); color: var(--chef-ink); border: 1px solid var(--chef-line); border-radius: 6px;
+  width: 100%; min-width: 0; padding: 8px 10px; font: inherit; font-weight: 400; resize: vertical; margin: 0; box-sizing: border-box;
+}
+.dsh-chef-controls :is(label + small,small + button) { margin-top: 8px; }
+.dsh-chef-timers { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,195px),1fr)); gap: 14px; margin: 16px 0; }
+.dsh-chef-timers > div { display: grid; grid-template-columns: 1fr auto; align-items: end; gap: 6px; font-size: 13px; }
+.dsh-chef-timers > div button[aria-pressed="true"] { color: var(--chef-amber); }
+.dsh-chef-timers input:invalid { border-color: var(--chef-amber); }
+.dsh-chef-autonomy { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 5px; }
+.dsh-chef-autonomy button { min-height: 39px; font-size: 14px; color: var(--chef-ink); border: 1px solid var(--chef-line); background: transparent; border-radius: 7px; }
+.dsh-chef-autonomy button[aria-pressed="true"] { font-weight: 650; background: var(--chef-mint); color: var(--chef-accent); border-color: var(--chef-accent); }
+.dsh-chef-task-row .dsh-chef-clock, .dsh-chef-clock { display: block; font-weight: 550; color: var(--chef-accent); margin-block: 6px; font-variant-numeric: tabular-nums; }
+.dsh-chef-task-row .dsh-chef-clock[data-urgent="true"], .dsh-chef-clock[data-urgent="true"] { color: var(--chef-amber); }
+.dsh-chef-claims [data-proof="pending"] b { color: var(--chef-muted); }
+.dsh-chef-recovery { padding: 10px; background: var(--chef-mint); }
+@container chef-tab (max-width: 465px) {
+  .dsh-chef-autonomy { grid-template-columns: minmax(0,1fr); }
+  .dsh-chef-controls input, .dsh-chef-recovery textarea, .dsh-chef-round textarea { font-size: 16px; }
+  .dsh-chef-round, .dsh-chef-controls { padding: 10px; }
+}
+
+/* DSH Web sizes the plugin container to its contents. Keep the application
+   inside the visible session, above the floating chat composer. */
+.dsh-chef-tab { height: max(320px, calc(100dvh - 235px)); max-height: 100%; }
+.dsh-chef-overview-body:not([hidden]) { grid-template-rows: minmax(0,1fr); }
+.dsh-chef-plan fieldset { min-inline-size: 0; }
+.dsh-chef-round, .dsh-chef-controls { scroll-margin-block: 14px; }
+.dsh-chef-controls input:disabled { opacity: .7; }
+@container chef-main (max-width: 580px) {
+  .dsh-chef-plan > .dsh-chef-footer { position: static; }
+  .dsh-chef-plan > .dsh-chef-footer .dsh-chef-buttons { display: grid; grid-template-columns: minmax(0, 1fr); width: 100%; }
+  .dsh-chef-round > .dsh-chef-line button { width: 100%; }
+}
+
+/* The native list shows the full language names even on compact screens. */
+.dsh-chef-language {
+  position: relative; display: inline-flex; gap: 6px; align-items: center;
+  height: 32px; flex: none; padding: 0 8px; border-radius: 5px; font-weight: 500; line-height: 1.2;
+  background: #203e45; color: #e4efec; font-size: 12px;
+}
+.dsh-chef-language:hover { background: #305058; }
+.dsh-chef-language:focus-within { outline: 2px solid #86e0cc; outline-offset: 2px; }
+.dsh-chef-language select { position:absolute; inset:0; cursor:pointer; width:100%; height:100%; opacity:0; color-scheme:dark; }
+.dsh-chef-language-settings { margin: 12px 0; }
+.dsh-chef-language-settings label { font-weight: 550; display:flex; align-items:center; flex-wrap:wrap; gap:12px; }
+.dsh-chef-language-settings select {
+  background: transparent; border: 1px solid #849d9b; border-radius: 6px; padding: 6px 10px;
+  font: inherit; color: inherit; cursor: pointer;
+}
+.dsh-chef-language-settings p { margin: 6px 0; }
+.dsh-chef-tab:lang(zh) :is(p,small,li) { line-height: 1.65; }
+@container chef-tab (max-width: 880px) {
+  .dsh-chef-header { padding: 8px 12px 0; gap: 3px 10px; }
+  .dsh-chef-header h2 { margin-right:auto; }
+  .dsh-chef-header .dsh-chef-segments { order:4; flex:1 0 100%; }
+  .dsh-chef-header .dsh-chef-segment { flex:1; padding:0 5px; }
+}
+@container chef-tab (max-width: 475px) {
+  .dsh-chef-header { padding-inline: 8px; gap: 3px 6px; }
+  .dsh-chef-header .dsh-chef-scope { max-width: 105px; }
+  .dsh-chef-header .dsh-chef-pill { font-size:0; gap:0; }
+  .dsh-chef-header .dsh-chef-language { padding-inline:6px; gap:4px; }
+  .dsh-chef-header .dsh-chef-language svg:last-of-type { display:none; }
+}
+@container chef-tab (max-width: 350px) {
+  .dsh-chef-language span { display:none; }
+  .dsh-chef-header .dsh-chef-scope { max-width: 96px; }
+}
+
+/* Model and reasoning settings stay visible when the skill editor is folded. */
+.dsh-chef-model-summary {
+  display:grid; gap:5px; padding:12px 14px; margin:14px 0;
+  background:var(--chef-subtle); border:1px solid var(--chef-line); border-radius:9px;
+  font-size:14px; overflow-wrap:anywhere;
+}
+.dsh-chef-model-summary > span { display:flex; gap:5px 12px; flex-wrap:wrap; align-items:baseline; }
+.dsh-chef-model-summary > span bdi { color:var(--chef-accent); font-weight:600; }
+.dsh-chef-model-summary small { color:var(--chef-muted); font-size:13px; }
+.dsh-chef-step .dsh-chef-step-model, .dsh-chef-task-row .dsh-chef-step-model {
+  display:flex; align-items:baseline; column-gap:9px; row-gap:2px; flex-wrap:wrap;
+  overflow-wrap:anywhere; color:var(--chef-muted); font-size:12px; margin-top:5px; line-height:1.5;
+}
+.dsh-chef-step-model > span:first-child { color:var(--chef-fg,inherit); font-weight:550; }
+.dsh-chef-model-summary .dsh-chef-model-override, .dsh-chef-step-model .dsh-chef-model-override { color:var(--chef-amber); }
