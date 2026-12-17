@@ -1,10 +1,12 @@
 # Swarm Chef for DeepSeek Harness
 
-**English** · [简体中文](README.zh-CN.md) · [Download v0.4.4](https://github.com/linkbag/dsh-swarm-chef/releases/tag/v0.4.4) · [45-skill guide](docs/skills.md) · [Architecture](docs/architecture.md)
+**English** · [简体中文](README.zh-CN.md) · [Download v0.4.4](https://github.com/linkbag/dsh-swarm-chef/releases/tag/v0.4.4) · [Learn the 45 skills](docs/learn/README.md) · [Workflow examples](docs/learn/workflows.md) · [Architecture](docs/architecture.md)
 
 Give your DSH parent agent a goal. Review its plan, choose the skills each worker will use, and decide whether the result is ready. **Swarm Chef** adds a dashboard to DSH Web for a solo developer or a small team running agents on one machine.
 
 Chef pairs **[Matt Pocock’s skills](https://github.com/mattpocock/skills)** for scoping, debugging and test-driven development with **[Lauren Tan’s pstack](https://github.com/cursor/plugins/tree/main/pstack)** approach to dividing work and checking the result. Start with the built-in briefs. Attach eligible local DSH skills when you need a specific method.
+
+**New to the skill library?** [Follow an example from scope to review](docs/learn/README.md). Compare [five default and customized workflows](docs/learn/workflows.md), then open any lesson for an example, steps, expected evidence and a common mistake.
 
 ![Swarm Chef in DSH Web showing role assignments, tdd on the builder, three accepted steps and the review banner](docs/images/run-en.png)
 

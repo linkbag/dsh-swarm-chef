@@ -1,10 +1,12 @@
 # Swarm Chef · DeepSeek Harness 多智能体开发工作台
 
-[English](README.md) · **简体中文** · [下载 v0.4.4](https://github.com/linkbag/dsh-swarm-chef/releases/tag/v0.4.4) · [45 项技能指南](docs/skills.md) · [架构说明](docs/architecture.md)
+[English](README.md) · **简体中文** · [下载 v0.4.4](https://github.com/linkbag/dsh-swarm-chef/releases/tag/v0.4.4) · [45 项技能课堂](docs/learn/README.zh-CN.md) · [工作流示例](docs/learn/workflows.zh-CN.md) · [架构说明](docs/architecture.md)
 
 在 DSH 对话中说清楚目标，让主智能体提出分工方案。你可以在同一页确认范围、为每位执行者选择技能、跟踪并行任务，最后根据证据决定是否验收。**Swarm Chef** 适合在一台电脑上管理多个智能体的个人开发者和小团队。
 
 工作流借鉴了 **[Matt Pocock 的技能集](https://github.com/mattpocock/skills)** 中的需求访谈、故障诊断和测试驱动开发方法，以及 **[Lauren Tan 的 pstack](https://github.com/cursor/plugins/tree/main/pstack)** 中的任务拆分与独立验证方法。第一次使用时可以直接采用内置指令。需要更具体的方法时，再选择已在本地 DSH 启用的技能。
+
+**初次使用技能库？** [用一个例子走完从定范围到评审的过程](docs/learn/README.zh-CN.md)。对照[五条默认与自定义工作流](docs/learn/workflows.zh-CN.md)，再按需阅读每项技能的示例、步骤、交付证据和常见误区。
 
 ![Swarm Chef 概览。第 2 步使用 tdd，四步中已有三步通过验收，顶部提示需要批准](docs/images/run-zh.png)
 

@@ -1,5 +1,7 @@
 # Swarm Chef · 45 engineering skills
 
+[Detailed lessons and workflow diagrams](learn/README.md) · [中文技能课堂](learn/README.zh-CN.md)
+
 This field guide lists upstream resources. The DSH registry determines which installed copies are available in each preset. Use coordinator playbooks independently in the parent chat. Read the relevant license before adding a skill.
 
 
