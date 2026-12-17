@@ -1,3 +1,4 @@
+import { catalogForRole } from '../src/chef/methods'
 import { planText } from './workflow-i18n'
 import type { ChefPlan, ChefStep, Options } from '../src/chef/types'
 import { methodFit, recommendMethods, slots, type Fit, type MethodContext, type Slot } from './skill-choices'
@@ -20,7 +21,7 @@ export function SkillAdvice({ step, plan, options, slot, pick }: {
   const kind = step.kind ?? step.id
   const choice = step[slot]
   const fit = choice.value ? methodFit(choice.value, kind, slot, ctx) : undefined
-  const suggestions = choice.mode === 'locked' || plan.runId ? [] : recommendMethods(kind, options.skills, {
+  const suggestions = choice.mode === 'locked' || plan.runId ? [] : recommendMethods(kind, catalogForRole(options, step.role.value), {
     ...ctx, slot, exclude: slots.map(key => step[key].value),
   })
   return <div className="dsh-chef-advice">

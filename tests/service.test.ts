@@ -1,5 +1,5 @@
 import { afterAll, afterEach, describe, expect, it, vi } from 'vitest'
-import { existsSync, mkdirSync, mkdtempSync as nativeMkdtempSync, readFileSync, rmSync, utimesSync, writeFileSync } from 'node:fs'
+import { symlinkSync, linkSync, renameSync, existsSync, mkdirSync, mkdtempSync as nativeMkdtempSync, readFileSync, rmSync, utimesSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { Context } from '@deepseek-ai/cordis'
@@ -2576,6 +2576,27 @@ describe('swarm service (integration, fake subagents)', () => {
     expect(service.snapshot().tasks.find((t) => t.id === 'hand')?.summary).toMatch(/landed before the crash/)
   }, 60000)
 
+  it.each(['file','parent','hardlink'])('refuses recovery through a linked report (%s)',async mode=>{
+    const {service,fake,dir}=await bootRunnable({maxRetries:0})
+    fake.failOnce=true
+    let prepared=false
+    fake.beforeFail=call=>{
+      const file=writeReport(call,dir,{status:'completed',summary:'unexpected recovery'})
+      const path=mode==='parent'?join(dir,'.dsh-chef'):file
+      const source=join(dir,'elsewhere')
+      renameSync(path,source)
+      if(mode==='hardlink') linkSync(source,file)
+      else symlinkSync(source,path,mode==='parent'?'dir':'file')
+      prepared=true
+    }
+    const {runId}=service.dispatch({title:'Recovery',spec:'s',tasks:[{id:'hand',subject:'H',description:'d',role:'builder'}]},makeDispatcher(dir) as never)
+    service.endorse(runId)
+    const task=()=>service.snapshot().tasks.find(t=>t.id==='hand')
+    await pumpUntil(service,()=>['completed','failed','retrying'].includes(task()?.status??''),'report resolved')
+    expect(prepared).toBe(true)
+    expect(task()?.status).not.toBe('completed')
+  })
+
   it('J10: a report that does not claim completion is NOT adopted', async () => {
     const { service, fake, dir } = await bootRunnable({ maxRetries: 0 })
     fake.failOnce = true
@@ -3311,6 +3332,44 @@ describe('A8: board run management — rename + the three board states', () => {
     service.events.append('task/completed', { runId, taskId: 'a', data: { summary: 'done' } })
     service.events.append('run/completed', { runId, data: {} })
   }
+
+  it.each(['block','off'] as const)('checks active runs before revival with workspace policy %s',async policy=>{
+    const {ctx, service, dir} = await bootSwarm({ workspaceRunPolicy:policy })
+    contexts.push(ctx)
+    dirs.push(dir)
+    for (const id of ['old','current']) {
+      service.events.append('run/created',{runId:id,data:{title:id,spec:'s', dispatch:{cwd:dir,sessionId:policy==='block'?id:'same'},
+        tasks:[{id:'build',subject:'Build',description:'d',role:'builder'}]}})
+      if (id==='old') {
+        service.events.append('run/endorsed',{runId:id})
+        service.events.append('task/failed',{runId:id,taskId:'build',data:{retry:false,reason:'stopped'}})
+        service.events.append('run/failed',{runId:id})
+      }
+    }
+    const seq=service.events.seq
+    expect(()=>service.resumeRun('old')).toThrow(/already has an active/)
+    expect(()=>service.retryTask('old','build')).toThrow(/already has an active/)
+    expect(()=>service.completeTaskExternally('old','build',undefined,'finished')).toThrow(/already has an active/)
+    expect(service.events.seq).toBe(seq)
+    service.abort('current')
+    expect(()=>service.resumeRun('current')).toThrow(/endorse/)
+    service.resumeRun('old')
+    expect(service.snapshot().runs.find(r=>r.id==='old')?.status).toBe('running')
+  })
+
+  it('keeps decisions in view across long histories and ignores delayed aborts',async()=>{
+    const {ctx,service,dir}=await bootSwarm()
+    contexts.push(ctx)
+    dirs.push(dir)
+    service.events.append('run/created',{runId:'pending',data:{title:'Needs review',spec:'s',tasks:[]}})
+    for(let i=0;i<55;i++) seedTerminalRun(service,'past-'+i,'Finished '+i)
+    const before=service.events.seq
+    service.abort('past-54')
+    expect(service.events.seq).toBe(before)
+    expect(service.snapshot().runs.some(r=>r.id==='pending')).toBe(true)
+    expect(service.statusText('past-0')).toContain('Finished 0')
+    expect(()=>service.setRunBoardState('pending','purged')).toThrow(/active/)
+  })
 
   it('renames a finished run, trims it, and rejects a blank or over-long title', async () => {
     const { ctx, service, dir } = await bootSwarm()

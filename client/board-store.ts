@@ -22,8 +22,9 @@ export interface BoardRun {
   pauseReason?: string
   dispatch?: { cwd?: string; presetId?: string; sessionId?: string }
   noticeSession?: string
+  resultNotices?: Array<NonNullable<BoardRun['notice']>>
   noticeTargetState?: 'archived' | 'offline' | 'available' | 'disabled'
-  notice?: { sessionId: string; outcome: string; state: 'queued' | 'delivered' | 'unavailable' | 'blocked'; at: number }
+  notice?: { sessionId: string; outcome: string; state: 'queued' | 'delivered' | 'unavailable' | 'blocked' | 'unconfirmed'; at: number }
   stats?: { fallbacks: number; retries: number; reviewsPassed: number; reviewsRejected: number; reviewsUnavailable?: number }
   /** A8: how the board presents this run; absent means `visible`. */
   boardState?: BoardRunState

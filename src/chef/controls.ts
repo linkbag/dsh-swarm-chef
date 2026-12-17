@@ -71,6 +71,7 @@ export function buildInterview(plan:ChefPlan,prior:ChefPlan|undefined,proposal:P
   const definition=(p:ChefPlan)=>p.steps.map(x=>[x.id,x.title,x.kind,x.instructions,x.check,x.evidence,x.after])
   const valid=prior?.layers?.grill&&prior.workflow.value===plan.workflow.value&&prior.question===plan.question&&
     prior.answer===plan.answer&&prior.goal===plan.goal&&prior.cwd===plan.cwd&&prior.control?.project===plan.control?.project&&
+    JSON.stringify(prior.files ?? [])===JSON.stringify(plan.files ?? [])&&
     prior.layers.visual===plan.layers.visual&&prior.layers.verify===plan.layers.verify&&
     JSON.stringify(definition(prior))===JSON.stringify(definition(plan))&&
     JSON.stringify(current?.suggestions??current?.followUps)===JSON.stringify(questions)

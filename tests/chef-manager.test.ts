@@ -183,6 +183,26 @@ describe('host-owned updates', () => {
     expect(check).toHaveBeenCalledTimes(1)
     stop()
   })
+  it.each(['commit','duplicate','nested','size','retry','automatic'])('pauses on malformed persisted %s',async corruption=>{
+    await scan()
+    const path=join(root,'updates.json')
+    const saved=JSON.parse(readFileSync(path,'utf8'))
+    const entry=saved.entries[Object.keys(saved.entries)[0]]
+    const files=entry.remote.files
+    switch(corruption){
+      case 'commit':entry.remote.commit=[entry.remote.commit];break
+      case 'duplicate':files.push(files[0]);break
+      case 'nested':files.push({...files[0],path:'nested/SKILL.md'});break
+      case 'size':files[0].size=128*1024*1024;break
+      case 'retry':saved.retry='false';break
+      case 'automatic':entry.auto=true;delete entry.baseline;break
+    }
+    writeFileSync(path,JSON.stringify(saved))
+    manager=load()
+    expect((await manager.read()).items.length).toBe(0)
+    await expect(scan()).rejects.toThrow()
+    expect(check).toHaveBeenCalledTimes(1)
+  })
   it('stops when storage is damaged',async()=>{
     await scan()
     writeFileSync(join(root,'updates.json'),'{}')

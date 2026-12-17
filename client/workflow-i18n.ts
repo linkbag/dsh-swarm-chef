@@ -72,6 +72,7 @@ const workflowZh:Record<Workflow,WorkflowText>={
   },
 }
 const extraZh:Partial<Record<Kind,Stage>>={
+  plan:['明确范围','检查相关文件与限制，列出待解答的问题和回答这些问题所需的最小检查。不要修改任何文件。','给出范围、已知限制、待解答的问题和下一步可复现的检查。'],
   investigate:['调查现有行为','检查实际项目和相关证据，提出可证伪的假设，列出受影响的接口、反例和未知项。不要修改或实现代码。','记录可复现的现象、位置和限制，区分事实与假设。'],
   verify:['独立验证','使用新输入独立重走验收路径，主动尝试推翻已有结论，并检查实际产物和输出。'+reviewPath,'展示初始状态、操作、预期与实际结果，列出无法测试的环境。'],
   visual:['检查视觉体验','在有代表性的尺寸下查看实际渲染效果。检查整个交互过程，包括过渡和失败状态。仅靠像素数量或几何检查无法证明视觉质量。若无法查看图像，标为 UNVERIFIED。','说明检查过的画面与可见内容。若发现问题，请提供截图位置和复现步骤。'],
@@ -121,7 +122,7 @@ for(const route of Object.keys(templates) as Workflow[]){
   prefixes.add(checks[route])
   for(const kind of ['plan','build','review'] as const)if(source[kind]&&zh[kind])stageText(source[kind],zh[kind])
 }
-for(const kind of ['investigate','verify','visual'] as const)stageText(extra[kind]!,extraZh[kind]!)
+for(const kind of ['plan','investigate','verify','visual'] as const)stageText(extra[kind]!,extraZh[kind]!)
 const original=new Map<string,string>()
 for(const [en,zh] of suggestions){
   phrases.set(en,zh)

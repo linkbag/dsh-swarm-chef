@@ -59,6 +59,7 @@ export interface ChefPlan extends Recipe {
 export interface Options {
   roles: Record<string, RoleConfig>
   skills: SkillChoice[]
+  skillsByRole?: Record<string, SkillChoice[]>
   models: string[] // 'provider/model', split on first slash. Empty value = inherit
   efforts: string[]
   parentModel: string

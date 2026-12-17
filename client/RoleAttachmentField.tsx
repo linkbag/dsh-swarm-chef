@@ -1,3 +1,4 @@
+import { parentMethod } from '../src/chef/methods'
 import { useRef } from 'react'
 import {
   isRoleAttachmentName, isRoleAttachmentText, ROLE_ATTACHMENT_EXTENSIONS, ROLE_ATTACHMENT_MAX_BYTES,
@@ -34,6 +35,9 @@ export function RoleAttachmentField({ role, skills, onSkillChange, error, onChan
   const picker = useRef<HTMLInputElement>(null)
   const limits = { size: ROLE_ATTACHMENT_MAX_BYTES / 1024, extensions: ROLE_ATTACHMENT_EXTENSIONS.join(', ') }
   const action = t(role.attachment === undefined ? 'roster.attachment.attach' : 'roster.attachment.replace')
+  const names = new Map<string,number>()
+  for (const skill of skills ?? []) names.set(skill.name,(names.get(skill.name) ?? 0)+1)
+  if (skills) skills = skills.filter(s => !parentMethod(s.name) && names.get(s.name)===1)
   const selected = role.skill
   const missing = selected !== undefined && !skills?.some(skill => skill.origin === selected.origin && skill.name === selected.name)
   return (

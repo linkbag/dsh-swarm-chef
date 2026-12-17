@@ -62,7 +62,11 @@ export function buildBoardSnapshot(
   runtime?: RuntimeOverrides & Record<string, number>,
   removedRuns?: readonly RemovedRun[],
 ): BoardSnapshot {
-  const runs = [...state.runs.values()].sort((a, b) => b.createdAt - a.createdAt).slice(0, MAX_RUNS)
+  // History is bounded. Pending owner decisions must stay reachable even
+  // when another workspace produces a long sequence of short runs.
+  let history = 0
+  const runs = [...state.runs.values()].sort((a, b) => b.createdAt - a.createdAt)
+    .filter(r => !['completed','failed','aborted'].includes(r.status) || history++ < MAX_RUNS)
   const runIds = new Set(runs.map((run) => run.id))
   const tasks = [...state.tasks.values()].filter((task) => runIds.has(task.runId))
   const terminal = runs.filter((r) => r.status === 'completed' || r.status === 'failed')

@@ -1,3 +1,4 @@
+import { catalogForRole } from '../src/chef/methods'
 import { ModelSummary, StepModel, WorkerModel } from './ModelRoutes'
 import { message, fieldText } from './messages'
 import { planText, roleName, instruction } from './workflow-i18n'
@@ -13,7 +14,7 @@ import { FitLabel, SkillAdvice, skillContext } from './SkillFit'
 import { methodFit, slots, type Slot } from './skill-choices'
 import { parentMethod } from '../src/chef/methods'
 import { library } from './skill-library'
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { ChefPlan, ChefRequest, ChefState, ChefStep, Choice, Edit, Options, Workflow } from '../src/chef/types'
 import { boardStore, swarmPath, type BoardRun, type BoardTask } from './board-store'
 import { reviewLabel, reviewState, waitingOnDependency } from './review-state'
@@ -53,7 +54,7 @@ function menu(field: Edit['field'], options: Options, t: Translate, plan: ChefPl
     case 'effort': return [item('', t('chef.modelDefault')), ...options.efforts.filter(Boolean).map(value => item(value,fieldText(value)))]
     default: {
       const unique = new Map<string, Option>()
-      for (const { name, source } of options.skills) {
+      for (const { name, source } of step ? catalogForRole(options, step.role.value) : options.skills) {
         if (parentMethod(name)) continue
         const occupied = step && slots.some(slot => slot !== field && step[slot].value === name)
         const incompatible = !!plan.layers && step && field === 'skill' &&
@@ -106,9 +107,10 @@ function modeSummary(choices: Choice[], t: Translate, manualSettings = 0): strin
   return [locked > 0 && t('chef.locks', { n: locked }), manual > 0 && t('chef.overrides', { n: manual })].filter(Boolean).join(' · ') || t('chef.auto')
 }
 
-export function PlanEditor({ plan, options, change, busy, stale, browse }: {
+export function PlanEditor({ plan, options, change, busy, stale, browse, onEditing }: {
   plan: ChefPlan; options: Options; change: Change; busy: Action | null; stale: boolean
   browse?: (step: string) => void
+  onEditing?: (editing: boolean) => void
 }): JSX.Element {
   const t = useT()
   const [pendingControl, setControl] = useState<Control>()
@@ -133,6 +135,8 @@ export function PlanEditor({ plan, options, change, busy, stale, browse }: {
   const savedPaths = (plan.files ?? []).join('\n')
   const [editingPaths, setEditingPaths] = useState<string>()
   const changed = editingPaths !== undefined && editingPaths !== savedPaths
+  const editing = !!pendingControl || answerDirty || dirty || changed
+  useLayoutEffect(() => { onEditing?.(editing) }, [onEditing,editing])
   useEffect(() => { setEditingPaths(undefined) }, [savedPaths])
   useEffect(() => { setDiscard(false) }, [plan.revision])
   const started = !!plan.runId
@@ -383,6 +387,13 @@ export function ChefOverview(props: OverviewProps): JSX.Element | null {
   const [error, setError] = useState('')
   const [outdated, setOutdated] = useState(false)
   const [incoming, setIncoming] = useState(false)
+  const [editing, setEditing] = useState(false)
+  const editingRef = useRef(false)
+  const [reset, setReset] = useState(0)
+  const onEditing = useCallback((next:boolean) => {
+    editingRef.current = next
+    setEditing(next)
+  }, [])
   const [exploring,setExploring] = useState<string | null>(null)
   const plan = state?.plan
   const draft = plan && !plan.runId ? plan : null
@@ -392,7 +403,7 @@ export function ChefOverview(props: OverviewProps): JSX.Element | null {
   const libraryPlan = draft ?? (plan?.runId === run?.id ? plan : null)
   const focusedStep = !draft && libraryPlan && props.selectedTask?.runId === run?.id ? props.selectedTask?.id : undefined
 
-  const request = useCallback(async (body?: ChefRequest) => {
+  const request = useCallback(async (body?: ChefRequest, discardLocal = false) => {
     if (!sessionId || inFlight.current) return
     inFlight.current = true
     const token = owner.begin()
@@ -414,6 +425,13 @@ export function ChefOverview(props: OverviewProps): JSX.Element | null {
         (next.plan !== null && (next.plan?.sessionId !== sessionId || !Array.isArray(next.plan.steps)))) {
         throw new Error(t('chef.invalid'))
       }
+      // An input can be edited while a background read is in flight.
+      if (!body && !discardLocal && editingRef.current) { setIncoming(true); return }
+      if (discardLocal || body) {
+        onEditing(false)
+        setIncoming(false)
+        if (discardLocal) setReset(n=>n+1)
+      }
       setState(next)
       setOutdated(false)
       if (body?.action === 'create') { setGoal(''); setOpen(false); setBare(false) }
@@ -433,21 +451,21 @@ export function ChefOverview(props: OverviewProps): JSX.Element | null {
         setBusy(null)
       }
     }
-  }, [owner, sessionId, t])
+  }, [owner, sessionId, t, onEditing])
 
   useEffect(() => {
-    if (active) void request()
+    if (active && !editingRef.current) void request()
   }, [active, request])
   useEffect(() => {
-    if (active && sessionId) return boardStore().onProposal(id => {
+    if (sessionId) return boardStore().onProposal(id => {
       if (id === sessionId) setIncoming(true)
     })
   }, [active, sessionId])
   useEffect(() => {
-    if (!incoming || !active || busy || inFlight.current) return
+    if (!incoming || !active || editing || busy || inFlight.current) return
     setIncoming(false)
     void request()
-  }, [incoming, active, busy, request])
+  }, [incoming, active, editing, busy, request])
   useEffect(() => () => { inFlight.current = false }, [])
   useEffect(() => {
     if (error) alert.current?.scrollIntoView({ block: 'nearest' })
@@ -462,11 +480,11 @@ export function ChefOverview(props: OverviewProps): JSX.Element | null {
     }
   }, [active, pending, runs, onSelect])
 
-  if (!active) return null
+  if (!active && !draft) return null
   const change: Change = (action, edits, files, layerEdit) => {
     if (action === 'load') {
       boardStore().refresh()
-      void request()
+      void request(undefined, editing)
     } else if (sessionId && !outdated) {
       void request({
         action, sessionId, edits, files, goal: action === 'create' ? goal.trim() : undefined,
@@ -489,10 +507,11 @@ export function ChefOverview(props: OverviewProps): JSX.Element | null {
             aria-haspopup="dialog">{t('skills.title')} · {library.length}</button>}
           {!!props.otherRuns && <button className="dsh-chef-btn ghost" onClick={props.onWorkspace}>{t('scope.others', {n: props.otherRuns})} ↗</button>}
           {draft && <small title={new Date(draft.updatedAt).toLocaleString(language())}>{t('chef.edited', { time: props.timeAgo(draft.updatedAt, t) })}</small>}
-          <button className="dsh-chef-btn ghost" disabled={!!busy} title={t('chef.reloadHint')} onClick={() => change('load')}>↻ {t('chef.reload')}</button>
+          <button className="dsh-chef-btn ghost" disabled={!!busy} title={t('chef.reloadHint')} onClick={() => change('load')}>↻ {t(editing?'chef.discardReload':'chef.reload')}</button>
           {!!run && !draft && state && <button className="dsh-chef-btn" disabled={!!busy} onClick={() => setOpen(!open)}>{open ? t('chef.cancel') : '+ ' + t('chef.new')}</button>}
         </div>
       </div>
+      {incoming && editing && <div className="dsh-chef-notice" role="status">{t('chef.incomingEdit')}</div>}
       {error && <div ref={alert} className="dsh-chef-notice" role="alert">{message(error)}{outdated && state && <p>{t('chef.changed')}</p>}</div>}
       {stale && <div className="dsh-chef-notice" role="status">{t('chef.stale')}</div>}
       {problems.length > 0 && <section className="dsh-chef-notice">
@@ -534,7 +553,7 @@ export function ChefOverview(props: OverviewProps): JSX.Element | null {
         <small>{t('chef.prompt')}</small>
       </section>}
       {draft && goal && <details><summary>{t('chef.retained')}</summary><p>{goal}</p></details>}
-      {draft && state && <PlanEditor browse={setExploring} key={'draft:' + draft.id} plan={draft} options={state.options} change={change} busy={busy} stale={outdated || stale} />}
+      {draft && state && <PlanEditor browse={setExploring} onEditing={onEditing} key={'draft:' + draft.id + ':' + reset} plan={draft} options={state.options} change={change} busy={busy} stale={outdated || stale} />}
       {plan?.runId && plan.runId===run?.id && plan.layers?.grill && <details className="dsh-chef-frozen">
         <summary>00 · {t('control.grill')} · {t(scopeReady(plan)?'control.confirmed':'control.legacy')}</summary>
         {plan.interview?.confirmedAt && <ScopeRounds plan={plan} send={()=>{}}/>}
@@ -545,9 +564,9 @@ export function ChefOverview(props: OverviewProps): JSX.Element | null {
         <PlanEditor plan={plan} options={state.options} change={change} busy={busy} stale />
       </details>}
     {state && <SkillGuide skills={state.options.skills} updatesOnly />}
-    {state && exploring !== null && <SkillExplorer key={'explorer:' + (libraryPlan?.id ?? 'browse')} skills={state.options.skills} plan={libraryPlan}
+    {active && state && exploring !== null && <SkillExplorer key={'explorer:' + (libraryPlan?.id ?? 'browse')} skills={state.options.skills} skillsByRole={state.options.skillsByRole} plan={libraryPlan}
       initialStep={exploring || undefined} context={state.options.context} disabled={!!busy || outdated || stale} message={error || (busy ? t('chef.saving') : stale || outdated ? t('chef.stale') : '')}
-      edit={draft ? edit => change('edit',[edit]) : undefined} close={() => setExploring(null)} />}
+      edit={draft && !editing ? edit => change('edit',[edit]) : undefined} close={() => setExploring(null)} />}
     </div>
   </main>
 }

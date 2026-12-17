@@ -10,7 +10,7 @@ import type { SwarmService } from '../service.js'
 import { captureAuthority } from '../authority.js'
 import { assertControl, buildInterview, proposeControl, scopeReady } from './controls.js'
 import { validateLayers } from './graph.js'
-import { methodHints, parentMethod } from './methods.js'
+import { methodHints, parentMethod, catalogForRole } from './methods.js'
 import { rosterModel, routingIssues, routeLabels, routeSource } from './routing.js'
 import { issues, recommend } from './planner.js'
 import type { ChefPlan, ChefRequest, ChefState, Options, Proposal } from './types.js'
@@ -229,10 +229,22 @@ export class ChefDesk {
       for (const row of rows) for (const key of row) models.add(key)
     }
     if (!models.size) notices.push('Select a model in chat or configure a model for each role in Roster.')
-    let skills: Options['skills'] = []
-    try { skills = await this.service.listSkills(AbortSignal.timeout(6000)) }
-    catch { notices.push('DSH skills are unavailable. Built-in instructions still work.') }
-    const options: Options = { roles, models: [...models], efforts: [...efforts], parentModel, skills, context: cues(cwd) }
+    // Resolve once per distinct preset. A missing child catalog must not
+    // silently expose the contents of another preset.
+    const signal = AbortSignal.timeout(6000)
+    const byPreset = new Map<string | undefined, Options['skills']>()
+    const presets = new Set([undefined,...Object.values(roles).map(r => r.agentPreset)])
+    await Promise.all([...presets].map(async preset => {
+      try { byPreset.set(preset, await this.service.listSkills(signal,preset,parent)) }
+      catch {
+        notices.push('DSH skills are unavailable. Built-in instructions still work.')
+        byPreset.set(preset, [])
+      }
+    }))
+    const skills = byPreset.get(undefined)!
+    const skillsByRole = Object.fromEntries(Object.values(roles).filter(r => r.agentPreset !== undefined)
+      .map(r => [r.id,byPreset.get(r.agentPreset)!]))
+    const options: Options = { roles, models: [...models], efforts: [...efforts], parentModel, skills, skillsByRole, context: cues(cwd) }
     return { options, cwd, parent, notices }
   }
   async read(id: string): Promise<ChefState> {
@@ -254,11 +266,14 @@ export class ChefDesk {
     const id = session(agent.id)
     const { options, plan } = await this.read(id)
     if (!this.parent(id)) throw new Error('Open the main conversation to plan.')
-    const names = options.skills.map(s => s.name)
-    const eligible = names.filter(name => !parentMethod(name) && names.indexOf(name) === names.lastIndexOf(name))
-    return JSON.stringify({ ...options, roles: Object.keys(options.roles), skills: eligible, methodHints:methodHints(options.skills),
+    const eligible = (choices: Options['skills']) => {
+      const names = choices.map(s => s.name)
+      return names.filter(name => !parentMethod(name) && names.indexOf(name) === names.lastIndexOf(name))
+    }
+    return JSON.stringify({ ...options, skillsByRole:undefined, roles: Object.keys(options.roles), skills: eligible(options.skills), methodHints:methodHints(options.skills),
       roleDefaults:Object.fromEntries(Object.values(options.roles).map(role=>[role.id,{
         model:rosterModel(role), effort:role.reasoningEffort || '',
+        ...(options.skillsByRole && Object.hasOwn(options.skillsByRole,role.id) ? {skills:eligible(catalogForRole(options, role.id))} : {}),
       }])),
       routing:'The owner’s per-step Manual or Locked choice takes priority. Auto uses each explicit Roster model and effort. Omit those fields in your proposal. Only suggest values for unset fields. Report the actual selections returned by chef_plan.',
       planning:'First inspect the project. Unless the user opts out, ask the next small set of independent scope questions with recommended answers. Resolve dependent questions in the next round. When Grill Me is enabled, work through the design in rounds. Provide followUps for consequential dependent decisions. Never mark suggested answers as confirmed. The owner confirms step 00 in Overview. Carry the agreed decision into question and answer. Use graph for parallel discovery or distinct proof paths. Each independent step has after:[] or only its true prerequisites. Join the branches at build, fan out verification, join all leaves at one final review. Respect any existing owner selections.',
@@ -375,7 +390,7 @@ export class ChefDesk {
           const old = prior && saved?.pins[key]
           const keep = start || (choice.mode !== 'auto' && previous?.value === choice.value)
           if (keep && old) pins[key] = old
-          const ref = options.skills.find(x => x.name === choice.value)
+          const ref = catalogForRole(options, role.id).find(x => x.name === choice.value)
           if (!ref) { plan.issues.push('Unavailable skill · ' + choice.value); continue }
           try {
             if (choice.mode === 'auto' && field === 'skill' && role.skill?.name === ref.name && role.skill.origin !== ref.origin)

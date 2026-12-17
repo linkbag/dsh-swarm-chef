@@ -48,6 +48,14 @@ The parent may receive a warning near the deadline and use **chef_recovery** to 
 - **Waiting for your review** means the evidence is ready. Inspect the findings and request changes or approve. Read warnings about missing checks before accepting any exception.
 - **Unverified visual check** can mean the selected model lacks image input. Check the images yourself or choose a model that can inspect them in a new plan. Passing pixel or browser checks alone cannot establish the appearance of a 3D scene.
 
+## Pause and recover
+
+**Pause** stops scheduling and asks running workers to cancel. Interrupted steps can be requeued after cleanup. A pending decision still needs an answer after you resume. A newer active run or a worker still finishing in the same protected workspace can prevent a restart. Finish that work before resuming.
+
+If a required file is missing at final review, use **Request changes** and name the missing deliverable. The builder and dependent checks must run again. An exception cannot accept a missing required file.
+
+Check the target conversation before retrying an unconfirmed delivery. A host restart can leave the delivery status unknown. Sending it again may start another model turn.
+
 ## What counts as evidence
 
 A failed check can cause a repair of the builder and its dependent verification and review steps. Completed upstream work remains in place. The parent cannot waive a check.

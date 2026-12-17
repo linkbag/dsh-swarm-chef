@@ -125,7 +125,7 @@ function manifest(source: Source, commit: string, entries: Entry[]): Remote {
 // The host may persist the manifest between checks. Trust only an exact match
 // against a GitHub-verified directory, checking the pinned tree again on cold start.
 const verified = new Map<string, string>()
-function digest(files: FileRef[]) {
+export function digest(files: FileRef[]) {
   return createHash('sha256').update(JSON.stringify(files.map(f => [f.path, f.sha, f.size]))).digest('hex')
 }
 async function checkRepo(group: Source[], commit: string, signal: AbortSignal): Promise<RemoteResult[]> {

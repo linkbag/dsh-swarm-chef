@@ -139,11 +139,38 @@ describe('approved Chef execution', () => {
     expect(current().notice?.state).toBe('delivered')
     relay()
     expect(followup).toHaveBeenCalledTimes(2)
+    otherChats.set('third',{id:'third',session:{header:{id:'third',cwd:dir}},followup})
+    service.routeChefNotice(runId,'third',completed)
+    expect(followup).toHaveBeenCalledTimes(3)
+    relay()
+    expect(followup).toHaveBeenCalledTimes(3)
+    otherChats.set('afterRestart',{id:'afterRestart',session:{header:{id:'afterRestart',cwd:dir}},followup})
+    service.events.append('notice/status',{runId,data:{sessionId:'afterRestart',outcome:'completed',state:'queued',id:'previous-process'}})
+    expect(current().notice?.state).toBe('unconfirmed')
+    service.routeChefNotice(runId,'afterRestart',completed)
+    service.routeChefNotice(runId,'afterRestart',completed)
+    expect(followup).toHaveBeenCalledTimes(4)
     expect(start).toHaveBeenCalledOnce()
     expect(() => service.chefRunFor('other', runId)).toThrow(/outside/)
     expect(current().dispatch?.sessionId).toBe('lead')
   })
 
+  it('selects methods from the effective worker preset and the active parent context', async()=>{
+    const {parent,service,skills,summaries,ctx,dir}=await fixture()
+    const child={id:'separate'}
+    ctx.reflect.provide('agentPresets',{acquireScope:async(preset?:string)=>({key:preset==='separate'?child:{},[Symbol.asyncDispose]:async()=>{}})} as never)
+    skills.list=async ({scope})=>scope===child?[summaries[2]]:scope===parent?[summaries[0]]:[summaries[1]]
+    const table=service.duty.get()
+    table.roles.reviewer.agentPreset='separate'
+    service.setDutyTable(table,'test')
+    const desk=new ChefDesk(service,join(dir,'store'),ctx)
+    const catalog=JSON.parse(await desk.catalog(parent))
+    expect(catalog.skills).toEqual(['tdd'])
+    expect(catalog.roleDefaults.reviewer.skills).toEqual(['audit'])
+    const plan=await desk.suggest(parent,'Build a small offline task manager from scratch',{workflow:'create',steps:{review:{skill:'audit'}}})
+    expect((await desk.read('lead')).plan?.issues).toEqual([])
+    expect(plan).toContain('audit')
+  })
   it('pins all guidance, prevents duplicate dispatch and keeps the final decision human', async () => {
     const { parent, service, input, task, start } = await fixture()
     const run = service.dispatchChef(input, parent)
@@ -392,7 +419,24 @@ describe('Chef approval safety and repairs', () => {
     service.review(run.runId!, 'review', 'approve', {...obs(),confirmChecks:true,checkNote:'Rechecked the export by hand.'})
     await vi.waitFor(() => expect(service.snapshot().runs[0]!.status).toBe('completed'))
   })
-  it('holds a missing file, never reporting verification for absent evidence', async () => {
+  it('reopens Grill Me when explicit verification files change and preserves it when they stay the same', async () => {
+    const {service, ctx, dir, parent, start} = await fixture()
+    const desk = new ChefDesk(service, join(dir, 'store'), ctx)
+    await desk.suggest(parent, 'Fix duplicate exports', {workflow:'bug'})
+    let plan = await confirmScope(desk)
+    const request = () => ({sessionId:'lead', id:plan.id, revision:plan.revision})
+    const files = async (files:string[]) => (await desk.mutate({...request(),action:'evidence',files})).plan!
+    plan = await files(['report.txt'])
+    expect(plan.interview?.confirmedAt).toBeUndefined()
+    await expect(desk.mutate({...request(),action:'start'})).rejects.toThrow(/Grill Me/)
+    plan = await confirmScope(desk)
+    plan = await files(['report.txt'])
+    expect(plan.interview?.confirmedAt).toBeTruthy()
+    plan = await files([])
+    expect(plan.interview?.confirmedAt).toBeUndefined()
+    expect(start).not.toHaveBeenCalled()
+  })
+  it('routes missing required files back to the writer and forbids approval until a new review', async () => {
     const { service, ctx, dir, parent } = await fixture()
     const desk = new ChefDesk(service, join(dir, 'store'), ctx)
     await desk.suggest(parent, 'Fix the export')
@@ -400,8 +444,19 @@ describe('Chef approval safety and repairs', () => {
     const edit = { sessionId: 'lead', id: draft.id, revision: draft.revision }
     const next = (await desk.mutate({ ...edit, action: 'evidence', files: ['missing.txt'] })).plan!
     await desk.mutate({ ...edit, action: 'start', revision: (await confirmScope(desk)).revision })
-    await vi.waitFor(() => expect(service.snapshot().tasks.at(-1)?.status).toBe('blocked'))
-    expect(service.snapshot().tasks.at(-1)?.artifactState).toBe('invalid')
+    const review=()=>service.snapshot().tasks.at(-1)!
+    await vi.waitFor(() => expect(review().artifactState).toBe('invalid'))
+    const t=review()
+    expect(t.status).toBe('reviewing')
+    const seen={attemptId:t.attemptId!,reviewEpisode:t.reviewEpisode!,artifactDigest:t.artifactDigest!,confirmUnbound:true,confirmChecks:true,checkNote:'Inspected'}
+    expect(()=>service.review(t.runId,t.id,'approve',seen)).toThrow(/required/i)
+    writeFileSync(join(dir,'missing.txt'),'added after the review')
+    expect(()=>service.review(t.runId,t.id,'approve',seen)).toThrow()
+    service.review(t.runId,t.id,'reject',seen,'peer:test','Restore the missing deliverable.')
+    await vi.waitFor(()=>expect(review().humanReview).toBe(true))
+    expect(review().artifactState).toBe('valid')
+    expect(review().attemptId).not.toBe(t.attemptId)
+    expect(service.snapshot().tasks.find(s=>s.id==='build')?.attempts).toBe(2)
   })
   it('rejects stale or revoked starts, hidden fields, cross-session edits and a changed locked bundle', async () => {
     const { service, ctx, dir, parent, start } = await fixture()

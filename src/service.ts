@@ -2,7 +2,7 @@ import { setTimeout as waitForRequest } from 'node:timers/promises'
 import { RequestRecovery, type FailedRequest } from './chef/request-recovery.js'
 import { randomUUID } from 'node:crypto'
 import { isDeepStrictEqual } from 'node:util'
-import { closeSync, existsSync, fstatSync, lstatSync, mkdirSync, openSync, readFileSync, readSync, readdirSync, realpathSync, renameSync, statSync, unlinkSync, writeFileSync } from 'node:fs'
+import { type Stats, constants, closeSync, existsSync, fstatSync, lstatSync, mkdirSync, openSync, readFileSync, readSync, readdirSync, realpathSync, renameSync, statSync, unlinkSync, writeFileSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { isAbsolute, join, relative, sep } from 'node:path'
 import { zstdDecompressSync } from 'node:zlib'
@@ -20,7 +20,8 @@ import { validateDag } from './domain/dag.js'
 import { chefKind, repairPath } from './domain/chef-graph.js'
 import { captureCandidate } from './chef-candidate.js'
 import { autoRetry, clockFor, extendUntil, policyVerdict, usedTime } from './chef/execution.js'
-import { assertChefChecks } from './chef/checks.js'
+import { parentMethod } from './chef/methods.js'
+import { assertChefChecks, boundedReport } from './chef/checks.js'
 import { assertChefSelection, stampRoster } from './domain/chef-task.js'
 import type { RoleSkill } from './domain/role-attachment.js'
 import { DutyTableStore } from './domain/duty-table.js'
@@ -247,6 +248,10 @@ function classifyFailure(reason: string): 'quota' | 'provider' | 'other' {
 }
 
 /** Canonical workspace compare: forward slashes, no trailing separator, case-folded on Windows. */
+const terminalRun = (run: Run) => ['completed','aborted','failed'].includes(run.status)
+function workspaceKey(path: string) {
+  try { return normalizePath(realpathSync.native(path)) } catch { return normalizePath(path) }
+}
 function normalizePath(p: string): string {
   const trimmed = p.replace(/[\\/]+$/, '').replace(/\\/g, '/')
   return process.platform === 'win32' ? trimmed.toLowerCase() : trimmed
@@ -460,6 +465,7 @@ export class SwarmService extends Service {
   private readonly runAnchors = new Map<string, { agent: Agent; dispose(): Promise<void> }>()
   private readonly anchorPromises = new Map<string, Promise<Agent | undefined>>()
   /** Includes cancelled holders until their owned cleanup proves quiescence. */
+  private readonly queuedNotices = new Set<string>()
   private readonly holders = new Set<InFlight>()
   private disposed = false
   private deadlineTimer: ReturnType<typeof setTimeout> | undefined
@@ -887,6 +893,7 @@ export class SwarmService extends Service {
   }
 
   async chefPin(sessionId: string, role: RoleConfig, skill: RoleSkill): Promise<RoleSkill> {
+    if (parentMethod(skill.name)) throw new Error('Choose a single-worker method. This skill requires the parent conversation.')
     const parent = this.chefParent(sessionId)
     if (!parent) throw new Error('Open the owning chat before approving skills')
     return pinRoleSkill(this.ctx.get('skills') as HostSkills | undefined, skill, AbortSignal.timeout(15_000), {
@@ -902,6 +909,64 @@ export class SwarmService extends Service {
    * injection is permitted after the operator has reviewed the graph. */
   dispatchChef(input: DispatchInput, parent: Agent): DispatchResult {
     return this.dispatchRun({ ...input, architectReview: false }, parent, true)
+  }
+
+  // New dispatch, resume, retry and external recovery must all honor the
+  // same ownership rules. An aborted writer can still be draining.
+  private checkRunAdmission(captured: Partial<RunDispatchContext>, tasks: TaskSpec[], notices: string[], self?: string): void {
+    const draining = new Set([...this.holders].map(h => h.taskKey.split('/')[0]))
+    const others = [...this.view().runs.values()].filter(r => r.id !== self &&
+      (draining.has(r.id) || !terminalRun(r)))
+    // P1: one-run-per-goal guard. A workspace with an active sibling run is a
+    // governance smell — parallel workstreams belong in ONE DAG. Warn by
+    // default; 'block' rejects; 'off' (and unrecognized values normalize to
+    // 'warn', so a bad config value can never disable the guard silently...
+    // except 'off' itself) does nothing.
+    const policy = this.swarmConfig.workspaceRunPolicy
+    if (policy !== 'off' && captured.cwd !== undefined) {
+      const norm = workspaceKey(captured.cwd)
+      const siblings = others.filter((r) =>
+        r.dispatch?.cwd !== undefined && workspaceKey(r.dispatch.cwd) === norm)
+      if (siblings.length > 0) {
+        const overlap = this.crossRunWriteOverlap(tasks, siblings.map((s) => s.id))
+        const message = `run ${siblings[0]!.id} ("${siblings[0]!.title}") is already active in this workspace`
+          + (overlap !== undefined ? ` and both declare writes over "${overlap}"` : '')
+          + ' — parallel workstreams belong in ONE run. If the sibling is stalled, interrupt its stuck task on the Board '
+          + '(or abort the sibling run) before endorsing this one; otherwise consolidate into it.'
+        if (policy === 'block') {
+          throw new Error(`workspace already has an active run: ${message}`)
+        }
+        notices.push(message)
+      }
+    }
+
+    // Hard limit: ONE active run per chat session. Sequential runs in the same
+    // conversation must wait for the current run to finish — the dispatcher
+    // calls chef_wait on the active run, gets the completion notification,
+    // then dispatches the next one. This prevents accidental parallel dispatches
+    // that duplicate work or conflict on files.
+    if (captured.sessionId !== undefined) {
+      const activeFromSession = others.find((r) =>
+        r.dispatch?.sessionId === captured.sessionId)
+      if (activeFromSession !== undefined) {
+        throw new Error(
+          `this chat already has an active swarm run: ${activeFromSession.id} ("${activeFromSession.title}") [${activeFromSession.status}] — `
+          + `call chef_wait({ runId: "${activeFromSession.id}" }) until it completes, then dispatch your next run. `
+          + 'If the run is stalled, interrupt its stuck task or abort the run on the Swarm Chef board first.',
+        )
+      }
+    }
+  }
+
+  private recoveryAuthority(run: Run) {
+    if (run.status === 'aborted' && run.endorsedAt === undefined) {
+      throw new Error('This run was aborted before endorsement. Start a new plan.')
+    }
+    const notices: string[] = []
+    const tasks = run.taskIds.map(id => this.view().tasks.get(run.id + '/' + id)!).filter(Boolean)
+    this.checkRunAdmission(run.dispatch ?? {}, tasks, notices, run.id)
+    for (const message of notices) this.ctx.logger('chef').warn('%s', message)
+    return validAuthority(run.dispatch?.authority) ? run.dispatch.authority : captureAuthority(this.ctx, this.runParents.get(run.id), run.dispatch?.cwd)
   }
 
   private dispatchRun(input: DispatchInput, parent: Agent | undefined, chef: boolean): DispatchResult {
@@ -958,47 +1023,7 @@ export class SwarmService extends Service {
     }
     const notices: string[] = []
 
-    // P1: one-run-per-goal guard. A workspace with an active sibling run is a
-    // governance smell — parallel workstreams belong in ONE DAG. Warn by
-    // default; 'block' rejects; 'off' (and unrecognized values normalize to
-    // 'warn', so a bad config value can never disable the guard silently...
-    // except 'off' itself) does nothing.
-    const policy = this.swarmConfig.workspaceRunPolicy
-    if (policy !== 'off' && captured.cwd !== undefined) {
-      const norm = normalizePath(captured.cwd)
-      const siblings = [...this.view().runs.values()].filter((r) =>
-        (r.status === 'planning' || r.status === 'running' || r.status === 'paused')
-        && r.dispatch?.cwd !== undefined && normalizePath(r.dispatch.cwd) === norm)
-      if (siblings.length > 0) {
-        const overlap = this.crossRunWriteOverlap(tasks, siblings.map((s) => s.id))
-        const message = `run ${siblings[0]!.id} ("${siblings[0]!.title}") is already active in this workspace`
-          + (overlap !== undefined ? ` and both declare writes over "${overlap}"` : '')
-          + ' — parallel workstreams belong in ONE run. If the sibling is stalled, interrupt its stuck task on the Board '
-          + '(or abort the sibling run) before endorsing this one; otherwise consolidate into it.'
-        if (policy === 'block') {
-          throw new Error(`workspace already has an active run: ${message}`)
-        }
-        notices.push(message)
-      }
-    }
-
-    // Hard limit: ONE active run per chat session. Sequential runs in the same
-    // conversation must wait for the current run to finish — the dispatcher
-    // calls chef_wait on the active run, gets the completion notification,
-    // then dispatches the next one. This prevents accidental parallel dispatches
-    // that duplicate work or conflict on files.
-    if (captured.sessionId !== undefined) {
-      const activeFromSession = [...this.view().runs.values()].find((r) =>
-        (r.status === 'planning' || r.status === 'running' || r.status === 'paused')
-        && r.dispatch?.sessionId === captured.sessionId)
-      if (activeFromSession !== undefined) {
-        throw new Error(
-          `this chat already has an active swarm run: ${activeFromSession.id} ("${activeFromSession.title}") [${activeFromSession.status}] — `
-          + `call chef_wait({ runId: "${activeFromSession.id}" }) until it completes, then dispatch your next run. `
-          + 'If the run is stalled, interrupt its stuck task or abort the run on the Swarm Chef board first.',
-        )
-      }
-    }
+    this.checkRunAdmission(captured, tasks, notices)
 
     // P2: mandatory architect review. When enabled and the DAG has no architect
     // task, an architect-review root is injected and every dispatched task is
@@ -1089,9 +1114,15 @@ export class SwarmService extends Service {
     this.events.append('run/endorsed', { runId })
   }
 
+  pause(runId: string): void {
+    if (this.view().runs.get(runId)?.status !== 'running') throw new Error('Only a running workflow can be paused.')
+    this.pauseRun(runId, 'Paused from the dashboard.')
+  }
+
   abort(runId: string): void {
     const run = this.view().runs.get(runId)
     if (run === undefined) throw new Error(`unknown run ${runId}`)
+    if (terminalRun(run)) return
     for (const [key, flight] of this.inFlight) {
       if (flight.taskKey.startsWith(runId + '/')) {
         flight.controller.abort()
@@ -1130,6 +1161,7 @@ export class SwarmService extends Service {
       throw new Error(`state must be visible, removed or purged (got ${JSON.stringify(state)})`)
     }
     if (this.view().runs.get(runId) === undefined) throw new Error(`unknown run ${runId}`)
+    if (state === 'purged' && !terminalRun(this.view().runs.get(runId)!)) throw new Error('Cannot purge an active run. Finish or abort it first.')
     this.events.append('run/board-state', { runId, data: { state } })
   }
 
@@ -1156,12 +1188,21 @@ export class SwarmService extends Service {
     const current = this.view().tasks.get(taskKeyOf(task)) ?? task
     const strict = current.attemptProtocol === 2
     if (strict && (current.attemptId === undefined || current.attemptRevoked === true)) return undefined
-    const reportPath = join(cwd, strict ? taskReportRelPath(task.id, runId, current.attemptId) : taskReportRelPath(task.id))
+    let root: string
+    try { root = realpathSync.native(cwd) } catch { return undefined }
+    const reportPath = join(root, strict ? taskReportRelPath(task.id, runId, current.attemptId) : taskReportRelPath(task.id))
     let raw: string
     let fd: number | undefined
     try {
-      fd = openSync(reportPath, 'r')
+      // A recovery hint must be a stable file in this workspace. Never
+      // block service startup on a pipe or adopt a linked report.
+      const before = lstatSync(reportPath)
+      if (!before.isFile() || before.nlink !== 1 || realpathSync.native(reportPath) !== reportPath) return undefined
+      const same = (s: Stats) => s.dev === before.dev && s.ino === before.ino && s.nlink === 1 &&
+        s.ctimeMs === before.ctimeMs && s.mtimeMs === before.mtimeMs && s.size === before.size
+      fd = openSync(reportPath, constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0) | (constants.O_NONBLOCK ?? 0))
       const info = fstatSync(fd)
+      if (!same(info)) return undefined
       const limit = 256 * 1024
       if (!info.isFile() || info.size === 0 || info.size > limit) return undefined
       // Legacy compatibility only. New reports use exact run/attempt/task identities.
@@ -1174,7 +1215,8 @@ export class SwarmService extends Service {
         if (n === 0) break
         bytes += n
       }
-      if (bytes === 0 || bytes > limit) return undefined
+      if (bytes !== before.size || !same(fstatSync(fd)) || !same(lstatSync(reportPath)) ||
+        realpathSync.native(reportPath) !== reportPath) return undefined
       raw = buffer.toString('utf8', 0, bytes)
     } catch { return undefined }
     finally { if (fd !== undefined) closeSync(fd) }
@@ -1189,7 +1231,7 @@ export class SwarmService extends Service {
     } else if ((record.taskId !== undefined && record.taskId !== task.id)
       || (record.runId !== undefined && record.runId !== runId)) return undefined
     const summary = typeof record.summary === 'string' && record.summary.trim().length > 0
-      ? record.summary.trim().slice(0, 32768)
+      ? boundedReport(record.summary.trim())
       : 'finished work reported on disk; recovered through evidence and review gates'
     this.ctx.logger('chef').info('correlated recovery hint for %s/%s; checking evidence and review', runId, task.id)
     return summary
@@ -1263,9 +1305,9 @@ export class SwarmService extends Service {
       this.ctx.get('agentPresets') as HostSkillPresets | undefined)
   }
 
-  listSkills(signal?: AbortSignal, agentPreset?: string) {
+  listSkills(signal?: AbortSignal, agentPreset?: string, parent?: Agent) {
     return listRoleSkills(this.ctx.get('skills') as HostSkills | undefined, signal, {
-      presets: this.ctx.get('agentPresets') as HostSkillPresets | undefined, agentPreset,
+      presets: this.ctx.get('agentPresets') as HostSkillPresets | undefined, agentPreset, parent,
     })
   }
 
@@ -1375,14 +1417,16 @@ export class SwarmService extends Service {
       return
     }
     if (run.status !== 'completed' || completedAt !== run.completedAt) throw new Error('The result changed. Refresh the board.')
-    if (run.notice?.outcome === 'completed' && run.notice.sessionId === target &&
-        (run.notice.state === 'delivered' || run.notice.state === 'queued')) return
+    const receipt = run.resultNotices?.find(n => n.sessionId === target)
+    if (receipt && (receipt.state === 'delivered' || receipt.state === 'queued' && this.queuedNotices.has(receipt.id))) return
     const steps = run.taskIds.map(id => id + '=' + this.view().tasks.get(run.id + '/' + id)?.status)
     this.notifyDispatchSession(runId, 'completed', steps.join(', '), target)
   }
 
   private recordNotice(runId: string, notice: Omit<NonNullable<Run['notice']>, 'at'>): void {
     this.events.append('notice/status', { runId, data: { ...notice } })
+    if (notice.state === 'queued' && notice.outcome === 'completed') this.queuedNotices.add(notice.id)
+    else this.queuedNotices.delete(notice.id)
   }
 
   /** A queue handoff may still be blocked by the host. The matching persisted
@@ -1391,7 +1435,7 @@ export class SwarmService extends Service {
     if (this.disposed) return
     try {
       for (const run of this.view().runs.values()) {
-        const entry = run.notice
+        const entry = run.resultNotices?.find(n => n.sessionId === sessionId && n.id === id) ?? run.notice
         if (entry?.sessionId !== sessionId || entry.id !== id || entry.state !== 'queued') continue
         this.recordNotice(run.id, { id, sessionId, outcome: entry.outcome, state })
       }
@@ -1580,7 +1624,7 @@ export class SwarmService extends Service {
     }
   }
 
-  snapshot(filter?: { session?: string; cwd?: string }): BoardSnapshot {
+  snapshot(filter?: { session?: string; cwd?: string; runId?: string }): BoardSnapshot {
     const state = this.view()
     let effective = state
     let scopeCwd: string | undefined
@@ -1615,7 +1659,7 @@ export class SwarmService extends Service {
     // view(), which is where every scheduling decision reads it from — so hiding
     // a run can never affect dispatch, recovery or its history.
     const visibleRuns = new Map(
-      [...effective.runs].filter(([, r]) => r.boardState !== 'removed' && r.boardState !== 'purged'),
+      [...effective.runs].filter(([id, r]) => (!filter?.runId || filter.runId === id) && r.boardState !== 'removed' && r.boardState !== 'purged'),
     )
     const visible = {
       runs: visibleRuns,
@@ -1645,6 +1689,11 @@ export class SwarmService extends Service {
     const owned = structuredClone(snapshot)
     this.requests.decorate(owned.tasks)
     for (const run of owned.runs) {
+      // Queued work from a previous host has no in-memory delivery claim.
+      // Never automatically resend it. The owner can explicitly request a retry.
+      for (const n of [run.notice, ...run.resultNotices ?? []]) {
+        if (n?.state === 'queued' && n.outcome === 'completed' && !this.queuedNotices.has(n.id)) n.state = 'unconfirmed'
+      }
       if (this.isChefRun(run)) run.noticeTargetState = this.noticeAvailability(run, run.noticeSession ?? run.dispatch?.sessionId)
     }
     return owned
@@ -1662,7 +1711,7 @@ export class SwarmService extends Service {
   }
 
   statusText(runId?: string): string {
-    const snap = this.snapshot()
+    const snap = this.snapshot({runId})
     const runs = runId !== undefined ? snap.runs.filter((r) => r.id === runId) : snap.runs
     if (runs.length === 0) return runId !== undefined ? `unknown run ${runId}` : 'no swarm runs yet'
     const lines: string[] = []
@@ -2177,7 +2226,10 @@ export class SwarmService extends Service {
     }
     const policy = taskPolicy(this.view().runs.get(runId) ?? {}, task)
     const artifacts = checkArtifacts(task.evidence, this.view().runs.get(runId)?.dispatch?.cwd ?? process.cwd())
-    if (!artifacts.valid && policy.evidence === 'required') {
+    // A read-only reviewer cannot produce a missing deliverable. Keep the
+    // decision open for corrections only, so the writer can repair it.
+    const correctionGate = task.chef?.kind === 'review' && task.reviewGate === 'human' && policy.review !== 'off'
+    if (!artifacts.valid && policy.evidence === 'required' && !correctionGate) {
       this.events.append('task/blocked', { runId, taskId, data: d({ human: true, executionState: 'succeeded', artifactState: 'invalid', artifactDigest: artifacts.digest, reason: 'required artifact validation failed: ' + artifacts.issues.join('; ') }) })
       this.scheduleHumanWaitingNotify(runId)
       return
@@ -2251,7 +2303,7 @@ export class SwarmService extends Service {
     const run = this.view().runs.get(runId)
     if (run === undefined) throw new Error('unknown run ' + runId)
     if (run.status !== 'paused' && run.status !== 'failed' && run.status !== 'aborted') throw new Error('run ' + runId + ' is ' + run.status + '; only paused or failed runs can be resumed')
-    const authority = validAuthority(run.dispatch?.authority) ? run.dispatch!.authority! : captureAuthority(this.ctx, this.runParents.get(runId), run.dispatch?.cwd)
+    const authority = this.recoveryAuthority(run)
     this.events.append('run/resumed', { runId, data: { authority } })
     for (const id of run.taskIds) {
       const task = this.view().tasks.get(runId + '/' + id)
@@ -2280,7 +2332,7 @@ export class SwarmService extends Service {
         if(!artifacts.valid||artifacts.digest!==gate.artifactDigest||artifacts.records.some(r=>!r.sha256))return false
       }else if(usedTime(this.events.all(),runId,Date.now())>=gate.chef.control.runMinutes*60000)return false
     }catch{return false}
-    this.events.append('task/reviewed',{runId,taskId,data:{...result,source:'chef-policy',attemptId:gate.attemptId,
+    this.events.append('task/reviewed',{runId,taskId,data:{...result,source:'chef-policy',proofVersion:2,attemptId:gate.attemptId,
       reviewEpisode:gate.reviewEpisode,artifactDigest:gate.artifactDigest,
       ...(result.verdict==='reject'?{reviews:(gate.reviews??0)+1,repairAttempts:path.map(t=>({id:t.id,attemptId:t.attemptId}))}:{})}})
     return this.view().tasks.get(runId+'/'+taskId)?.status!=='reviewing'
@@ -2322,6 +2374,8 @@ export class SwarmService extends Service {
       if (observed === undefined || typeof observed.attemptId !== 'string' || typeof observed.reviewEpisode !== 'string' || typeof observed.artifactDigest !== 'string'
         || observed.attemptId !== task.attemptId || observed.reviewEpisode !== task.reviewEpisode || observed.artifactDigest !== task.artifactDigest) throw new Error('stale or missing review observation; refresh the task before deciding')
       const artifacts = checkArtifacts(task.evidence, run.dispatch?.cwd ?? process.cwd())
+      if (verdict === 'approve' && taskPolicy(run, task).evidence === 'required' &&
+        (!artifacts.valid || task.artifactState !== 'valid')) throw new Error('Required files are missing or invalid. Request changes to rebuild and recheck.')
       if ((verdict === 'approve' || !task.chef) && artifacts.digest !== observed.artifactDigest) throw new Error('review artifacts changed since validation; revalidate before deciding')
       if (verdict === 'approve' && artifacts.records.some((record) => record.sha256 === undefined)) throw new Error('review artifacts are not byte-bound; revalidate before approving')
     }
@@ -2562,7 +2616,7 @@ export class SwarmService extends Service {
     if (policy.evidence === 'required' || policy.review === 'strict') throw new Error('strict acceptance cannot be bypassed by external completion; validate evidence and use the observed review gate')
     this.assertTaskObservation(run, task, observed)
     if (run.status === 'failed') {
-      const authority = validAuthority(run.dispatch?.authority) ? run.dispatch!.authority! : captureAuthority(this.ctx, this.runParents.get(runId), run.dispatch?.cwd)
+      const authority = this.recoveryAuthority(run)
       this.events.append('run/resumed', { runId, data: { authority } })
     }
     for (const [key, flight] of this.inFlight) {
@@ -3111,7 +3165,7 @@ export class SwarmService extends Service {
       throw new Error('The full run budget has been used. Authorize a new plan to continue.')
     // A5: a terminal run comes back to life when one of its tasks is retried.
     if (run.status === 'failed' || run.status === 'aborted' || run.status === 'completed') {
-      const authority = validAuthority(run.dispatch?.authority) ? run.dispatch!.authority! : captureAuthority(this.ctx, this.runParents.get(runId), run.dispatch?.cwd)
+      const authority = this.recoveryAuthority(run)
       this.events.append('run/resumed', { runId, data: { authority } })
     }
     this.events.append('task/failed', { runId, taskId, data: { source: 'operator', retry: true, decision: this.decision('retry-task', observed, actorSessionId, actorId, 'explicit retry of observed failed/blocked/held attempt'), reason: 'manual retry', ...(retryNote?.trim()?{retryNote:retryNote.trim()}:{}) } })

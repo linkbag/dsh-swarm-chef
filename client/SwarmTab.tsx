@@ -486,7 +486,7 @@ export function SwarmTab({ sessionId, initialBoard, initialView, initialSelected
         <div className="dsh-chef-placeholder"><p>{t('board.connecting')}</p></div>
       ) : board === null ? (
         <div className="dsh-chef-placeholder"><p>{t('board.unavailable')}</p></div>
-      ) : runs.length === 0 ? (
+      ) : runs.length === 0 && !board?.removedRuns?.length ? (
         <div className="dsh-chef-placeholder">
           <p>{t('board.emptyTitle')}</p>
           <p className="dsh-chef-dim">{t('board.emptyHint')}</p>
@@ -517,7 +517,7 @@ export function SwarmTab({ sessionId, initialBoard, initialView, initialSelected
                   </button>
                   <button
                     className={confirmPurgeId === r.id ? 'dsh-chef-btn ghost dsh-chef-run-purge confirm' : 'dsh-chef-btn ghost dsh-chef-run-purge'}
-                    disabled={hostStale}
+                    disabled={hostStale || stale || !['completed','failed','aborted'].includes(r.status)}
                     title={hostStale ? hostStaleTitle : t('run.purgeHint')}
                     onClick={() => {
                       // Same two-step as the menu, and the same stronger wording:
@@ -605,6 +605,7 @@ export function SwarmTab({ sessionId, initialBoard, initialView, initialSelected
                         }}
                       >{confirmRemoveId === r.id ? t('run.confirmRemove') : t('run.remove')}</button>
                       <button
+                        disabled={stale || !['completed','failed','aborted'].includes(r.status)}
                         className={confirmPurgeId === r.id ? 'dsh-chef-run-menu-item danger strong confirm' : 'dsh-chef-run-menu-item danger strong'}
                         onClick={() => {
                           // A materially stronger confirm than Remove: its own state
@@ -647,13 +648,18 @@ export function SwarmTab({ sessionId, initialBoard, initialView, initialSelected
                       {t('run.endorse')}
                     </button>
                   )}
+                  {run.status === 'running' && (
+                    <button className="dsh-chef-btn" disabled={busy || stale} onClick={() => { void runAction({ action: 'pause', runId: run.id }) }}>
+                      {t('run.pause')}
+                    </button>
+                  )}
                   {(run.status === 'paused' || run.status === 'failed') && (
                     <button className="dsh-chef-btn primary" disabled={busy || stale} title={t('run.resumeTitle')} onClick={() => { void runAction({ action: 'resume', runId: run.id }) }}>
                       {t('run.resume')}
                     </button>
                   )}
                   {(run.status === 'running' || run.status === 'planning' || run.status === 'paused') && (
-                    <button className="dsh-chef-btn danger" disabled={busy} onClick={() => { void runAction({ action: 'abort', runId: run.id }) }}>
+                    <button className="dsh-chef-btn danger" disabled={busy || stale} onClick={() => { void runAction({ action: 'abort', runId: run.id }) }}>
                       {t('run.abort')}
                     </button>
                   )}

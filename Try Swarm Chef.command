@@ -30,7 +30,7 @@ if [[ -f "$skill/SKILL.md" && -f "$skill/tests.md" && -f "$skill/mocking.md" && 
 fi
 case "${1:-}" in
   --install|--remove)
-    package="$PWD/../dsh-swarm-chef-0.4.3.tgz"
+    package="$PWD/../dsh-swarm-chef-0.4.4.tgz"
     if [[ "$1" == --install ]]; then
       if [[ ! -f "$package" ]]; then print 'Keep the built tarball next to this folder.'; exit 1; fi
       exec node "$cli" plugin --profile web add "$package"

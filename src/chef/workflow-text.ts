@@ -129,6 +129,10 @@ export const templates: Record<Workflow, Template> = {
 }
 
 export const extra: Partial<Record<Kind,Step>> = {
+  plan: {
+    title:'Define the scope', instructions:'Inspect the relevant files and constraints. Specify the questions to resolve and the smallest checks that would answer them. Do not change any files.',
+    evidence:'Report the scope, known constraints, open questions and reproducible checks for the next step.',
+  },
   investigate: {
     title:'Examine existing behavior', instructions:'Inspect the actual project and relevant evidence. Identify a falsifiable hypothesis, affected interfaces, counterexamples and unknowns. Do not edit or implement.',
     evidence:'Give reproducible observations, locations and limitations. Distinguish facts from hypotheses.',

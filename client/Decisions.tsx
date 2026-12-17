@@ -53,7 +53,8 @@ export function NoticeStatus({ run, sessionId, cwd, send, blocked }: {
 }) {
   const t = useT()
   const dest = run.noticeSession ?? run.dispatch?.sessionId
-  const receipt = run.notice?.outcome === run.status ? run.notice : undefined
+  const receipt = run.resultNotices?.find(n=>n.sessionId===sessionId && n.outcome===run.status)
+    ?? (run.notice?.outcome === run.status ? run.notice : undefined)
   const done = run.status === 'completed'
   const active = ['running', 'paused', 'planning', 'awaiting-endorsement'].includes(run.status)
   const here = (receipt?.sessionId ?? dest) === sessionId
@@ -92,7 +93,8 @@ export function ReviewDock({ task, tasks=[], run, sessionId, cwd, send, blocked 
   const [note, setNote] = useState('')
   const [revision, setRevision] = useState(0)
   const {runId, id: taskId, attemptId, reviewEpisode, artifactDigest} = task
-  const digest = task.chef?.kind === 'review' && build?.candidate?.digest
+  const correctionOnly = task.chef?.kind === 'review' && task.artifactState === 'invalid'
+  const digest = !correctionOnly && task.chef?.kind === 'review' && build?.candidate?.digest
   useEffect(() => {
     if (!digest || !attemptId || !reviewEpisode || !artifactDigest) return
     const controller = new AbortController()
@@ -115,7 +117,7 @@ export function ReviewDock({ task, tasks=[], run, sessionId, cwd, send, blocked 
   const delta = (scan?.bytes ?? 0) - (build?.candidate?.bytes ?? 0)
   const change = changed && checked && note.trim() && scan.currentDigest
     ? {buildDigest: scan.buildDigest, currentDigest: scan.currentDigest, reason: note.trim()} : undefined
-  const needsDecision = unbound && !unboundOk || open>0 && (!waive || !reason.trim())
+  const needsDecision = correctionOnly || unbound && !unboundOk || open>0 && (!waive || !reason.trim())
     || !!digest && (scan?.buildDigest !== digest || scan.status !== 'same' && !change)
   const missing = task.attemptRevoked ||
     ((task.acceptanceState !== undefined || task.artifactDigest !== undefined || !!task.chef) &&
@@ -164,13 +166,14 @@ export function ReviewDock({ task, tasks=[], run, sessionId, cwd, send, blocked 
           maxLength={600} value={note} onChange={e=>setNote(e.target.value)}/>}
       </>}
     </div>}
-    {!editing && open>0 && <>
+    {!editing && correctionOnly && <p role="alert">{t('files.required')}</p>}
+    {!editing && !correctionOnly && open>0 && <>
       <label className="dsh-chef-notify-choice"><input type="checkbox" checked={waive} onChange={e=>setWaive(e.target.checked)}/>
         {t('proof.waive',{count:open})}</label>
       {waive && <input className="dsh-chef-waiver" type="text" placeholder={t('proof.reason')} aria-label={t('proof.reason')}
         maxLength={600} value={reason} onChange={e=>setReason(e.target.value)}/>}
     </>}
-    {!editing && unbound && <label className="dsh-chef-notify-choice"><input type="checkbox" checked={unboundOk} onChange={e=>setUnboundOk(e.target.checked)}/>
+    {!editing && !correctionOnly && unbound && <label className="dsh-chef-notify-choice"><input type="checkbox" checked={unboundOk} onChange={e=>setUnboundOk(e.target.checked)}/>
       {t('proof.unbound')}</label>}
     {editing && <label className="dsh-chef-correction">{t(task.chef?.kind==='review' ? 'proof.correct':'chef.correction')}
       <textarea autoFocus value={feedback} maxLength={2000} rows={2}

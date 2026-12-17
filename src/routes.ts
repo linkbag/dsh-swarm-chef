@@ -245,6 +245,7 @@ function performAction(service: SwarmService, body: Record<string, unknown>, act
   switch (action) {
     case 'endorse': { const runId = run(); service.endorse(runId); return { ok: true, action, runId } }
     case 'abort': { const runId = run(); service.abort(runId); return { ok: true, action, runId } }
+    case 'pause': { const runId = run(); service.pause(runId); return { ok: true, action, runId } }
     case 'resume': { const runId = run(); service.resumeRun(runId); return { ok: true, action, runId } }
     case 'retry-task': { const runId = run(); const taskId = task(); if (taskObserved === undefined) service.retryTask(runId, taskId); else service.retryTask(runId, taskId, undefined, taskObserved, actorId, ...(body.retryNote===undefined?[]:[actionText(body.retryNote,'retryNote',1200,true)])); return { ok: true, action, runId, taskId } }
     case 'interrupt-task': { const runId = run(); const taskId = task(); if (taskObserved === undefined) service.interruptTask(runId, taskId, undefined); else service.interruptTask(runId, taskId, undefined, taskObserved, actorId); return { ok: true, action, runId, taskId } }

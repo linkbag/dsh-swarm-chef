@@ -2,7 +2,7 @@ import { rosterModel, rosterEffort, routingIssues } from './routing.js'
 import { templates, extra } from './workflow-text.js'
 import { checkProject, checkSchedule, validDecision } from './controls.js'
 import { checkSaved, compose, defaultGraph, inspectOnly, kinds, prompts, recommended, validateGraph, validateLayers, validId, checks, visualCheck } from './graph.js'
-import { methodFit, recommendMethods, leadOnly } from './methods.js'
+import { methodFit, recommendMethods, parentMethod, catalogForRole } from './methods.js'
 export { leadOnly } from './methods.js'
 import { assertAllowedKeys, isPlainRecord } from '../domain/limits.js'
 import { isSkillName } from '../domain/role-attachment.js'
@@ -158,7 +158,6 @@ export function recommend(
       !(e.mode === 'auto' && previous?.steps.some(s => s.id === e.step)))) {
     throw new Error('That step is unavailable in this workflow.')
   }
-  const installed = new Set(options.skills.map(skill => skill.name))
   const rich = !!graph || layers.grill || layers.visual || layers.verify
   const steps = nodes.map((node): ChefStep => {
     const { id, kind, after } = node
@@ -170,8 +169,10 @@ export function recommend(
     const role = choose('role', roles[kind], 'Default responsibility for this step.')
     const config = Object.hasOwn(options.roles, role.value) ? options.roles[role.value] : undefined
     const ctx = {role:role.value,workflow:route,goal,context:options.context}
-    const method = rich && recommendMethods(kind,options.skills,ctx)[0]
-    const primary = method ? method.id : step.methods?.find(name => installed.has(name))
+    const catalog = catalogForRole(options, role.value)
+    const installed = new Set(catalog.map(skill => skill.name))
+    const method = rich && recommendMethods(kind,catalog,ctx)[0]
+    const primary = method ? method.id : step.methods?.find(name => installed.has(name) && !parentMethod(name))
     const skill = choose('skill', primary ?? config?.skill?.name ?? '',
       method ? method.reason : primary ? 'Installed method for this workflow step.' : config?.skill ? 'Selected in Roster.' : 'Use the built-in instructions for this step.')
     // The owner controls the role route. Parent choices fill empty defaults
@@ -203,7 +204,7 @@ export function recommend(
       if (/\b(ui|web|screen|button|page|browser|form|keyboard|layout)\b|界面|按钮|网页/i.test(goal)) helpers.push('web-design-guidelines')
     }
     // Reserve stable slots. Clearing one helper must never add it back in the other slot.
-    const ranked = rich ? recommendMethods(kind,options.skills,{...ctx,slot:'helper1',exclude:[skill.value]}) : []
+    const ranked = rich ? recommendMethods(kind,catalog,{...ctx,slot:'helper1',exclude:[skill.value]}) : []
     const defaults = rich ? ranked.map(m=>m.id) : helpers.filter(name => installed.has(name) && name !== skill.value)
     const helper = (key: 'helper1' | 'helper2', name?: string) =>
       choose(key, name ?? '', name ? ranked.find(m=>m.id===name)?.reason ?? 'A relevant installed check.' : helpers.some(n=>!installed.has(n)) ? 'A suggested helper is unavailable here.' : 'No additional helper needed.')
@@ -248,8 +249,8 @@ export function issues(recipe: Recipe, options: Options): string[] {
       if (!value) continue
       if (!isSkillName(value)) report('Choose a valid skill from the catalog.')
       else if (assigned.has(value)) report('Choose ' + value + ' only once.')
-      else if (leadOnly.has(value)) report(value + ' delegates work. Choose a single-worker method.')
-      else if (options.skills.filter(s => s.name === value).length !== 1) report(value + ' is missing or ambiguous. Check the active preset.')
+      else if (parentMethod(value)) report(value + ' delegates work. Choose a single-worker method.')
+      else if (catalogForRole(options, step.role.value).filter(s => s.name === value).length !== 1) report(value + ' is missing or ambiguous. Check the active preset.')
       else if (recipe.layers) {
         const fit = methodFit(value,step.kind ?? step.id,field,{workflow,role:step.role.value})
         if (fit.level==='incompatible') report(value+' is incompatible with this assignment. '+fit.reason)

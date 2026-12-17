@@ -1,6 +1,6 @@
 # Swarm Chef · DeepSeek Harness 多智能体开发工作台
 
-[English](README.md) · **简体中文** · [下载 v0.4.3](https://github.com/linkbag/dsh-swarm-chef/releases/tag/v0.4.3) · [45 项技能指南](docs/skills.md) · [架构说明](docs/architecture.md)
+[English](README.md) · **简体中文** · [下载 v0.4.4](https://github.com/linkbag/dsh-swarm-chef/releases/tag/v0.4.4) · [45 项技能指南](docs/skills.md) · [架构说明](docs/architecture.md)
 
 在 DSH 对话中说清楚目标，让主智能体提出分工方案。你可以在同一页确认范围、为每位执行者选择技能、跟踪并行任务，最后根据证据决定是否验收。**Swarm Chef** 适合在一台电脑上管理多个智能体的个人开发者和小团队。
 
@@ -10,18 +10,20 @@
 
 *截图来自独立的 DSH 演练环境。模拟模型只返回示例交接信息，因此界面会如实显示尚未验证的检查项。切换语言时，用户输入的任务标题保持原文。*
 
+**[0.4.4 审计与修复记录（英文）](docs/audit-0.4.4.md)** · 报告被截断或结果互相矛盾时，系统会暂停自动验收。必需文件缺失时，可以通过“要求修改”退回给构建者。现在还可以暂停运行、切换标签时保留未保存的回答，并查看每个角色实际可用的技能。
+
 ## 安装到 DSH Web
 
 请先安装 [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness)，确认终端能运行 `dsh`，并使用 **Node.js 24.22.3 或更高版本**。本次验证环境为 macOS、DSH **0.3.0-rc.2**、Node **24.24.0** 和 pnpm **10.32.1**。其他 DSH 版本的插件接口可能不同。
 
 ### 安装预编译插件
 
-1. 等正在执行的模型请求结束，停止当前 DSH Web 服务。把[插件压缩包](https://github.com/linkbag/dsh-swarm-chef/releases/download/v0.4.3/dsh-swarm-chef-0.4.3.tgz)和[校验文件](https://github.com/linkbag/dsh-swarm-chef/releases/download/v0.4.3/Swarm-Chef-0.4.3-SHA256.txt)下载到同一目录，保留 `.tgz` 原文件。
+1. 等正在执行的模型请求结束，停止当前 DSH Web 服务。把[插件压缩包](https://github.com/linkbag/dsh-swarm-chef/releases/download/v0.4.4/dsh-swarm-chef-0.4.4.tgz)和[校验文件](https://github.com/linkbag/dsh-swarm-chef/releases/download/v0.4.4/Swarm-Chef-0.4.4-SHA256.txt)下载到同一目录，保留 `.tgz` 原文件。
 2. 在该目录下打开终端。以下 macOS 命令会先校验下载内容，通过后再安装到 **web** 配置中。
 
 ```sh
-grep '  dsh-swarm-chef-0.4.3.tgz$' Swarm-Chef-0.4.3-SHA256.txt | shasum -a 256 -c - &&
-  dsh plugin --profile web add ./dsh-swarm-chef-0.4.3.tgz
+grep '  dsh-swarm-chef-0.4.4.tgz$' Swarm-Chef-0.4.4-SHA256.txt | shasum -a 256 -c - &&
+  dsh plugin --profile web add ./dsh-swarm-chef-0.4.4.tgz
 ```
 
 3. 按平时的方式重新启动 DSH Web，刷新浏览器，打开任意对话，在 Chat 旁边选择 **Swarm Chef**。点击顶栏的地球图标，可选择跟随 DSH、English 或简体中文。如需智能体用中文撰写报告，请在任务描述中明确说明。
@@ -31,7 +33,7 @@ grep '  dsh-swarm-chef-0.4.3.tgz$' Swarm-Chef-0.4.3-SHA256.txt | shasum -a 256 -
 
 ### 在 Mac 上使用模拟模型演练
 
-下载并解压 [Mac 演练包](https://github.com/linkbag/dsh-swarm-chef/releases/download/v0.4.3/Swarm-Chef-0.4.3-Mac.zip)，保留 `dsh-swarm-chef` 文件夹和同级的 `.tgz` 文件。双击文件夹内的 **Try Swarm Chef.command**，或在该目录运行 `zsh "./Try Swarm Chef.command"`。启动器会查找本机已安装的 DSH，创建临时配置和测试项目。如果找不到 CLI，请将环境变量 `DSH_CLI` 设为本机 `@deepseek-ai/dsh/lib/bin.js` 的绝对路径。
+下载并解压 [Mac 演练包](https://github.com/linkbag/dsh-swarm-chef/releases/download/v0.4.4/Swarm-Chef-0.4.4-Mac.zip)，保留 `dsh-swarm-chef` 文件夹和同级的 `.tgz` 文件。双击文件夹内的 **Try Swarm Chef.command**，或在该目录运行 `zsh "./Try Swarm Chef.command"`。启动器会查找本机已安装的 DSH，创建临时配置和测试项目。如果找不到 CLI，请将环境变量 `DSH_CLI` 设为本机 `@deepseek-ai/dsh/lib/bin.js` 的绝对路径。
 
 保持 **Rehearsal · simulated** 模型，发送一条“你好”，打开 **Swarm Chef**，选择示例目标并按下文操作。模拟模型只演示交接过程，不会实现产品或执行产品测试。结束后在终端按 **Control-C** 清理临时环境。请勿在此保存正式工作，也不要分享终端打印的登录链接。
 

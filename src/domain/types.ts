@@ -256,7 +256,8 @@ export interface RunDispatchContext {
 export interface Run {
   /** A dashboard opt-in redirects only notices. It never changes dispatch authority. */
   noticeSession?: string
-  notice?: { sessionId: string; id: string; outcome: string; state: 'queued' | 'delivered' | 'unavailable' | 'blocked'; at: number }
+  resultNotices?: Array<NonNullable<Run['notice']>>
+  notice?: { sessionId: string; id: string; outcome: string; state: 'queued' | 'delivered' | 'unavailable' | 'blocked' | 'unconfirmed'; at: number }
   noticeTargetState?: 'archived' | 'offline' | 'available' | 'disabled'
   policy?: import('../policy.js').TaskPolicy
   budget?: import('../request-ledger.js').RequestBudget

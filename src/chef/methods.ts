@@ -1,5 +1,11 @@
 import type { Options } from './types.js'
 
+// Keep explicitly empty preset catalogs empty. Role IDs can be Object method names.
+export function catalogForRole(options: Pick<Options, 'skills'|'skillsByRole'>, id: string) {
+  const map = options.skillsByRole
+  return map && Object.hasOwn(map, id) ? map[id] : options.skills
+}
+
 /** These original procedures run another dispatch or integration loop. Keep the
  * existing exclusion separate from advisory fit checks for older recipes. */
 export const leadOnly: ReadonlySet<string> = new Set([
@@ -242,13 +248,13 @@ export const conditions: Record<Topic, string> = {
 
 export function methodFit(id: string, stage: string, slot = 'skill', ctx: MethodContext = {}): Fit {
   const rule = ruleFor(id)
+  if (parentMethod(id) && stage !== 'grill') return { level: 'incompatible', reason: rule?.reason ?? 'Use this method in the parent conversation.' }
   if (!rule) return { level: 'unknown', reason: id ? 'Custom method. Check its instructions against the required result.' : 'Use the built-in step instructions.' }
   if (!Object.hasOwn(needs, stage)) return { level: 'unknown', reason: rule.reason }
   const primary = slot === 'skill'
   const key = stage as Stage
   const relevant = (primary ? rule.primary : rule.support)?.includes(key)
   const secondary = (primary ? rule.support : rule.primary)?.includes(key)
-  if (parentMethod(id) && stage !== 'grill') return { level: 'incompatible', reason: rule.reason }
   if (primary && rule.conflicts?.includes(key)) {
     return { level: 'incompatible', reason: rule.reason + ' ' + needs[key] }
   }

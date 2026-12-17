@@ -1,11 +1,23 @@
 import { describe, expect, it } from 'vitest'
 import { recommend, bare, issues } from '../src/chef/planner.js'
+import { catalogForRole } from '../src/chef/methods.js'
 import { validateGraph } from '../src/chef/graph.js'
 import { workerCheck } from '../src/chef/checks.js'
 import { defaultDutyTable } from '../src/domain/duty-table.js'
 import type { Options, Branch } from '../src/chef/types.js'
 
 const options:Options = {roles:defaultDutyTable().roles,models:['p/m'],parentModel:'p/m',efforts:[],context:['Existing project'],skills:[]}
+it('preserves historical verdicts while applying current rules to new evidence',()=>{
+  const report='CHEF_CHECK PASS | Reopened after saving the item.\nDo not approve.'
+  expect(workerCheck(report,1).status).toBe('reported')
+  expect(workerCheck(report).status).toBe('unverified')
+})
+it('distinguishes an empty preset from a role name inherited from Object',()=>{
+  const local:Options['skills']=[]
+  const view={...options,skillsByRole:{builder:local}}
+  expect(catalogForRole(view,'builder')).toBe(local)
+  expect(catalogForRole(view,'toString')).toBe(options.skills)
+})
 const graph:Branch[] = [
   {id:'caller',kind:'investigate',after:[],title:'Trace callers'},
   {id:'design',kind:'plan',after:[],title:'Sketch interactions'},
@@ -17,6 +29,21 @@ const graph:Branch[] = [
 const original={graph,question:'Which map?',answer:'Campus tour'}
 const goal='Create a new navigation game'
 describe('Adaptive defaults and owner authority',()=>{
+  it.each(['small','investigate'] as const)('supports an optional planning branch for %s', workflow=>{
+    const proposal: Branch[]=[
+      {id:'scope',kind:'plan',title:'Plan the checks',after:[]},
+      {id:'work',kind:workflow==='small'?'build':'investigate',title:'Do the work',after:['scope']},
+      {id:'decision',kind:'review',title:'Compare the result',after:['work']},
+    ]
+    const recipe=recommend('Inspect the log',options,undefined,{workflow,graph:proposal})
+    expect(recipe.steps[0].instructions).toBeTruthy()
+    expect(issues(recipe,options)).toEqual([])
+  })
+  it.each(['skill','helper1','helper2'])('rejects parent-only grilling in worker slot %s',field=>{
+    const catalog={...options,skills:[{name:'grilling',source:'user-dsh',origin:'g'}]} as Options
+    const recipe=recommend(goal,catalog,undefined,{steps:{build:{[field]:'grilling'}}})
+    expect(issues(recipe,catalog).join(' ')).toContain('grilling')
+  })
   it('fans out both functional and visual checks, joining at the human gate',()=>{
     const p=recommend(goal,options)
     expect(p.layers).toEqual({grill:true,visual:true,verify:true})

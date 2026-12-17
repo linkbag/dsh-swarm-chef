@@ -154,7 +154,11 @@ function apply(state: SwarmState, event: SwarmEventRecord): void {
     if (kind === 'notice/status') {
       if (str('sessionId') && str('id') && str('outcome') &&
           (d.state === 'queued' || d.state === 'unavailable' || d.state === 'delivered' || d.state === 'blocked')) {
-        run.notice = { sessionId: str('sessionId')!, id: str('id')!, outcome: str('outcome')!, state: d.state, at: event.at }
+        const notice = { sessionId: str('sessionId')!, id: str('id')!, outcome: str('outcome')!, state: d.state, at: event.at } as NonNullable<Run['notice']>
+        if (notice.outcome === 'completed') {
+          run.resultNotices = [...(run.resultNotices ?? []).filter(n => n.sessionId !== notice.sessionId),notice]
+        }
+        run.notice = notice
       }
       return
     }
@@ -187,6 +191,7 @@ function apply(state: SwarmState, event: SwarmEventRecord): void {
       run.completedAt = undefined
       delete run.report
       delete run.notice
+      delete run.resultNotices
       run.pauseReason = undefined
     } else if (kind === 'run/aborted') {
       run.status = 'aborted'
@@ -226,6 +231,7 @@ function apply(state: SwarmState, event: SwarmEventRecord): void {
       if (kind === 'task/reviewed') {
         const observed = d.observed as Record<string, unknown> | undefined
         if (task.status !== 'reviewing' || task.humanReview !== true || task.attemptRevoked === true || observed === undefined
+          || (d.verdict === 'approve' && task.chef?.kind === 'review' && task.artifactState === 'invalid' && taskPolicy(ownerRun,task).evidence === 'required')
           || observed.attemptId !== task.attemptId || observed.reviewEpisode !== task.reviewEpisode || observed.artifactDigest !== task.artifactDigest) return
       }
     }
@@ -241,7 +247,8 @@ function apply(state: SwarmState, event: SwarmEventRecord): void {
       return
     }
     if(kind==='task/reviewed'&&d.source==='chef-policy'){
-      const expected=policyVerdict(task,repairPath(task,state.tasks))
+      if (d.proofVersion !== undefined && d.proofVersion !== 2) return
+      const expected=policyVerdict(task,repairPath(task,state.tasks),d.proofVersion === undefined ? 1 : 2)
       if(!expected||expected.verdict!==d.verdict||expected.feedback!==d.feedback||d.exhausted||!task.reviewEpisode||d.reviewEpisode!==task.reviewEpisode)return
     }
     task.updatedAt = event.at

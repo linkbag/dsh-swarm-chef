@@ -241,6 +241,36 @@ describe('Run controls',()=>{
     expect(task('decision').status).toBe(mode==='autonomous'?'completed':'reviewing')
     expect(service.snapshot().tasks[0].candidate?.digest).toBeTruthy()
   })
+  it.each([
+    ['clipped', 'x'.repeat(33000) + '\nCHEF_CHECK FAIL | A late failure'],
+    ['simulation', 'The browser check was simulated.'],
+    ['negative', 'Do not approve. Reload loses changes.'],
+    ['negative-zh', '实际浏览器验证未通过。'],
+  ])('holds incomplete proof for both policy and ordinary approval (%s)',async (_case,detail)=>{
+    const pass='CHEF_CHECK PASS | Reopened the saved item after reload.'
+    const {root,service,step,launch,release,task,observed}=await fixture(false,id=>id==='test'?pass+'\n'+detail:pass)
+    writeFileSync(join(root,'app.ts'),'sample')
+    const steps=[step('write','build'),step('test','verify',['write']),step('decision','review',['test'])]
+    for(const s of steps){s.chef!.control={...defaults,mode:'autonomous'};if(s.id!=='write')s.chef!.check='Inspect reload'}
+    const run=launch(steps)
+    release()
+    await vi.waitFor(()=>expect(task('decision').executionState).toBe('succeeded'))
+    expect(task('decision').status).toBe('reviewing')
+    expect(() => service.review(run, 'decision', 'approve', observed())).toThrow(/checks/)
+    service.review(run, 'decision', 'approve',{...observed(),confirmChecks:true,checkNote:'I repeated the reload by hand.'})
+    expect(task('decision').acceptanceState).toBe('accepted')
+  })
+  it.each(['Could not finish. Do not approve. The save path still fails.', 'BLOCKER: Saving loses changes.', '存在阻塞项，保存时会丢数据。'])('keeps a builder blocker visible when both checks pass (%s)', async (message) => {
+    const {root,step,launch,release,task}=await fixture(false,id=>id==='write'
+      ? message
+      : 'CHEF_CHECK PASS | Reopened the saved item after reload.')
+    writeFileSync(join(root,'app.ts'),'sample')
+    const steps=[step('write','build'),step('test','verify',['write']),step('decision','review',['test'])]
+    for(const s of steps){s.chef!.control={...defaults,mode:'autonomous'};if(s.id!=='write')s.chef!.check='Inspect reload'}
+    launch(steps);release()
+    await vi.waitFor(()=>expect(task('decision').executionState).toBe('succeeded'))
+    expect(task('decision').status).toBe('reviewing')
+  })
   it('does not infer consent from an inconclusive independent check',async()=>{
     const {root,step,launch,release,task,ready}=await fixture(false,()=> 'CHEF_CHECK UNVERIFIED | No image viewer available.')
     writeFileSync(join(root,'app.ts'),'sample')

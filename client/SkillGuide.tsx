@@ -1,3 +1,4 @@
+import { catalogForRole } from '../src/chef/methods'
 import { planText, roleName } from './workflow-i18n'
 import { sectionTitle, skillSummary, methodReason } from './skill-i18n'
 import { useEffect, useRef, useState } from 'react'
@@ -10,6 +11,7 @@ import type { ChefPlan, Edit, Options } from '../src/chef/types'
 
 type PickerProps = {
   skills: Options['skills']
+  skillsByRole?: Options['skillsByRole']
   context?: Options['context']
   plan?: ChefPlan | null
   initialStep?: string
@@ -19,7 +21,7 @@ type PickerProps = {
   close: () => void
 }
 
-export function SkillExplorer({skills,plan,context,initialStep,edit,disabled,message,close}: PickerProps) {
+export function SkillExplorer({skills,skillsByRole,plan,context,initialStep,edit,disabled,message,close}: PickerProps) {
   const t = useT()
   const dialog = useRef<HTMLDialogElement>(null)
   const results = useRef<HTMLDivElement>(null)
@@ -29,6 +31,7 @@ export function SkillExplorer({skills,plan,context,initialStep,edit,disabled,mes
   const [stepId,setStep] = useState(initialStep ?? plan?.steps[0]?.id)
   const steps = plan?.steps ?? []
   const step = stepId ? steps.find(s => s.id === stepId) : steps[0]
+  if (step) skills = catalogForRole({skills, skillsByRole}, step.role.value)
   const kind = step?.kind ?? step?.id
   const ctx = step && plan ? skillContext(plan, step, context) : {}
   const editable = !!edit && !plan?.runId && !!step

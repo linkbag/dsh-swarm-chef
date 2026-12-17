@@ -19,12 +19,12 @@ const same = (a: Stats, b: Stats) => a.dev === b.dev && a.ino === b.ino
 
 /** Normalize the two sides independently. The caller never gets to provide
  * absolute paths, alternative roots, aliases or duplicate entries. */
-function manifest(input: FileRef[]): FileRef[] {
+export function manifest(input: FileRef[]): FileRef[] {
   if (!Array.isArray(input) || !input.length || input.length > MAX_ENTRIES) throw new Error('Invalid bundle size')
   const names = new Map<string, string>()
   let remaining = MAX_BYTES
   const files = input.map(({ path, sha, size }) => {
-    if (typeof path !== 'string' || !validPath(path) || typeof sha !== 'string' || !/^[a-f0-9]{40}$/.test(sha)
+    if (typeof path !== 'string' || !validPath(path) || path.toLowerCase().endsWith('/skill.md') || typeof sha !== 'string' || !/^[a-f0-9]{40}$/.test(sha)
       || !Number.isSafeInteger(size) || size < 0 || size > remaining) throw new Error('Invalid or oversized skill file')
     remaining -= size
     const parts = path.split('/')

@@ -1,6 +1,6 @@
 # Swarm Chef for DeepSeek Harness
 
-**English** · [简体中文](README.zh-CN.md) · [Download v0.4.3](https://github.com/linkbag/dsh-swarm-chef/releases/tag/v0.4.3) · [45-skill guide](docs/skills.md) · [Architecture](docs/architecture.md)
+**English** · [简体中文](README.zh-CN.md) · [Download v0.4.4](https://github.com/linkbag/dsh-swarm-chef/releases/tag/v0.4.4) · [45-skill guide](docs/skills.md) · [Architecture](docs/architecture.md)
 
 Give your DSH parent agent a goal. Review its plan, choose the skills each worker will use, and decide whether the result is ready. **Swarm Chef** adds a dashboard to DSH Web for a solo developer or a small team running agents on one machine.
 
@@ -10,18 +10,20 @@ Chef pairs **[Matt Pocock’s skills](https://github.com/mattpocock/skills)** fo
 
 *The screenshots use a disposable DSH profile and a simulated provider. The demo deliberately leaves checks unverified so you can see what needs attention.*
 
+**[What changed in 0.4.4](docs/audit-0.4.4.md)** · Incomplete reports and conflicting results need attention. Missing required files go back to the builder through **Request changes**. You can pause a run, switch tabs without losing an unsaved answer and check which skills a role can actually load.
+
 ## Install in DSH Web
 
 Use an existing [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) installation with the `dsh` command and Node.js **24.22.3 or later**. Tested on macOS with DSH **0.3.0-rc.2**, Node **24.24.0** and pnpm **10.32.1**. Other host versions may expose different plugin APIs.
 
 ### Install the prebuilt plugin
 
-1. Finish any active worker requests, then stop your Web host. Download the [plugin archive](https://github.com/linkbag/dsh-swarm-chef/releases/download/v0.4.3/dsh-swarm-chef-0.4.3.tgz) and [checksums](https://github.com/linkbag/dsh-swarm-chef/releases/download/v0.4.3/Swarm-Chef-0.4.3-SHA256.txt) into the same directory. Leave the archive compressed.
+1. Finish any active worker requests, then stop your Web host. Download the [plugin archive](https://github.com/linkbag/dsh-swarm-chef/releases/download/v0.4.4/dsh-swarm-chef-0.4.4.tgz) and [checksums](https://github.com/linkbag/dsh-swarm-chef/releases/download/v0.4.4/Swarm-Chef-0.4.4-SHA256.txt) into the same directory. Leave the archive compressed.
 2. From that directory, verify the file and add it to the **web** profile. These commands work on macOS.
 
 ```sh
-grep '  dsh-swarm-chef-0.4.3.tgz$' Swarm-Chef-0.4.3-SHA256.txt | shasum -a 256 -c - &&
-  dsh plugin --profile web add ./dsh-swarm-chef-0.4.3.tgz
+grep '  dsh-swarm-chef-0.4.4.tgz$' Swarm-Chef-0.4.4-SHA256.txt | shasum -a 256 -c - &&
+  dsh plugin --profile web add ./dsh-swarm-chef-0.4.4.tgz
 ```
 
 3. Restart DSH Web with your usual command, refresh the page, open a chat and look for **Swarm Chef** beside Chat. Use the globe menu for **Auto**, **English** or **简体中文**. Ask for a report language in the goal itself.
@@ -31,7 +33,7 @@ For an upgrade, add the new versioned archive and restart the host. To remove Ch
 
 ### Rehearse on a Mac without a live model
 
-Download the [Mac rehearsal kit](https://github.com/linkbag/dsh-swarm-chef/releases/download/v0.4.3/Swarm-Chef-0.4.3-Mac.zip). Extract it and keep the archive beside the `dsh-swarm-chef` folder. Open **Try Swarm Chef.command** inside that folder, or run `zsh "./Try Swarm Chef.command"` there. It uses your installed DSH CLI, a temporary profile and a simulated provider. If discovery fails, set `DSH_CLI` to the absolute path of your installed `@deepseek-ai/dsh/lib/bin.js`.
+Download the [Mac rehearsal kit](https://github.com/linkbag/dsh-swarm-chef/releases/download/v0.4.4/Swarm-Chef-0.4.4-Mac.zip). Extract it and keep the archive beside the `dsh-swarm-chef` folder. Open **Try Swarm Chef.command** inside that folder, or run `zsh "./Try Swarm Chef.command"` there. It uses your installed DSH CLI, a temporary profile and a simulated provider. If discovery fails, set `DSH_CLI` to the absolute path of your installed `@deepseek-ai/dsh/lib/bin.js`.
 
 Keep **Rehearsal · simulated** selected. Send “Hello”, open **Swarm Chef**, choose an example goal and follow the walkthrough below. The simulated workers return sample handoffs without writing a product or running its tests. When finished, press **Control-C** in Terminal to remove the temporary session. Keep the printed local login link private.
 

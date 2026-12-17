@@ -1,21 +1,19 @@
-import { createHash, randomUUID } from 'node:crypto'
+import { randomUUID } from 'node:crypto'
 import { lstatSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { PlanConflict } from '../chef/desk.js'
 import { isPlainRecord, assertAllowedKeys } from '../domain/limits.js'
-import { applySkill, inspectSkill, rollbackSkill } from './local.js'
+import { manifest, applySkill, inspectSkill, rollbackSkill } from './local.js'
 import { release, releaseTime, history } from './release.js'
-import { sources, validPath } from './sources.js'
-import { checkUpstream, downloadSkill } from './upstream.js'
+import { sources } from './sources.js'
+import { checkUpstream, downloadSkill, digest as fingerprint } from './upstream.js'
 import type { FileRef, LocalInfo, Remote, Source, UpdateItem, UpdateRequest, UpdateState } from './types.js'
 
 const day = 86_400_000
 const hex = /^[a-f0-9]{40}$/
 const stamp = (n: unknown) => typeof n === 'number' && Number.isSafeInteger(n) && n >= 0
 const interval = (n: unknown) => stamp(n) && Number(n) <= 30
-const fingerprint = (files: FileRef[]) => createHash('sha256')
-  .update(JSON.stringify(files.map(f => [f.path, f.sha, f.size]))).digest('hex')
 const stale = () => new PlanConflict('Skill settings or files changed. Reload before confirming.')
 const sourceUrl = (s: Source, commit: string) => 'https://github.com/' + s.repo + '/blob/' + commit + '/' + s.path
 type Protection = string | Set<string>
@@ -35,16 +33,18 @@ function defaults(): Store {
     entries: Object.fromEntries(release.map(remote => [remote.id, { remote, auto: false, checkedAt: releaseTime }])) }
 }
 function validate(store: Store) {
-  if (store.schema !== 1 || !stamp(store.revision) || !interval(store.intervalDays) || !stamp(store.lastCheck)) throw stale()
+  if (store.schema !== 1 || !stamp(store.revision) || !interval(store.intervalDays) || !stamp(store.lastCheck) ||
+      (store.retry !== undefined && typeof store.retry !== 'boolean') ||
+      !isPlainRecord(store.entries) || Object.keys(store.entries).length !== sources.length) throw stale()
   for (const s of sources) {
     const e = store.entries[s.id]
     const r = e.remote
     if (typeof e.auto !== 'boolean' || !stamp(e.checkedAt) || r.id !== s.id ||
-      !hex.test(r.commit) || r.url !== sourceUrl(s, r.commit) ||
-      !Array.isArray(r.files) || r.files.length > 256 || !r.files.some(f => f.path === 'SKILL.md') ||
-      r.files.some(f => !validPath(f.path) || !hex.test(f.sha) || !stamp(f.size)) ||
-      (e.baseline !== undefined && !/^[a-f0-9]{64}$/.test(e.baseline)) ||
+      typeof r.commit !== 'string' || !hex.test(r.commit) || r.url !== sourceUrl(s, r.commit) ||
+      (e.auto && !e.baseline) ||
+      (e.baseline !== undefined && (typeof e.baseline !== 'string' || !/^[a-f0-9]{64}$/.test(e.baseline))) ||
       [r.referenceReason, e.error, e.notice].some(v => v !== undefined && typeof v !== 'string')) throw stale()
+    try { manifest(r.files) } catch { throw stale() }
   }
 }
 function parse(body: unknown): UpdateRequest {

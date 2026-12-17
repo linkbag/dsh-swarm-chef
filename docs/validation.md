@@ -1,4 +1,12 @@
-# Release validation · Swarm Chef 0.4.3
+# Release validation · Swarm Chef 0.4.4
+
+**16 December 2026 · macOS · DeepSeek Harness 0.3.0-rc.2 · Node 24.24.0 · pnpm 10.32.1**
+
+See the [two-part audit and regression cases](audit-0.4.4.md). Run `pnpm typecheck`, `pnpm build`, `pnpm verify:build` and `pnpm test` after installing the locked dependencies. The suite covers 1,279 tests across 59 files.
+
+In a disposable Web profile with a scripted provider we exercised the parent tools, a staged local skill, parallel workers, review and parent delivery. In a browser we switched tabs with an unsaved Grill Me answer, paused and resumed at final review, then changed a deliverable twice. The stale decision was refused. Rechecking and explicitly recording a reason for the new file version completed the fixture.
+
+## Previous validation · Swarm Chef 0.4.3
 
 **16 December 2026 · macOS · DeepSeek Harness 0.3.0-rc.2 · Node 24.24.0 · pnpm 10.32.1**
 

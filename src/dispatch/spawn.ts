@@ -1,3 +1,4 @@
+import { boundedReport } from '../chef/checks.js'
 import { createHash } from 'node:crypto'
 import { isDeepStrictEqual } from 'node:util'
 import type { Agent } from '@deepseek-ai/dsh-agent'
@@ -510,7 +511,7 @@ export async function spawnTaskAgent(
         }
         const result = await Promise.race([run.result, cancelled])
         if (result.stopReason === 'completed') {
-          return { ok: true, stopReason: result.stopReason, summary: summarizeOutput(result.output, opts.task.chef ? 32768 : 2000), finalText: outputText(result.output), provider: lastProvider, model: lastModel, childSessionId: run.id }
+          return { ok: true, stopReason: result.stopReason, summary: opts.task.chef ? boundedReport(outputText(result.output)) : summarizeOutput(result.output), finalText: outputText(result.output), provider: lastProvider, model: lastModel, childSessionId: run.id }
         }
         const failure = opts.failureForChild?.(run.id) ?? (result.stopReason === 'aborted' ? classifyLlmFailure(undefined, true) : undefined)
         lastFailureWasFast = opts.legacyEffortHeuristic === true && failure === undefined && outputText(result.output).length === 0 && Date.now() - startedAt < FAST_FAILURE_MS
